@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Referti Rapidi</title>
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{
+  --bg:#f3f5f7;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;
+  --acc:#0f766e;--acc2:#14b8a6;--accbg:#ecfdf9;--warn:#fde68a;--danger:#b91c1c;
+  --r:14px;--sh:0 1px 2px rgba(15,23,42,.06),0 4px 16px rgba(15,23,42,.05);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:10px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.15s}
+.btn:hover{border-color:#cbd5e1;background:#f8fafc}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover{background:#0d6b64}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger);border-color:#fecaca}
+.btn.full{width:100%}
+.btn.big{padding:13px 16px;font-size:16px}
+.icon-btn{border:0;background:transparent;font-size:22px;padding:6px 10px;border-radius:8px}
+
+/* header */
+.top{height:62px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.brand b{display:block;font-size:16px;line-height:1.1}
+.brand small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search{flex:1;max-width:460px;margin-left:auto}
+.search input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;font:inherit;outline:none}
+.search input:focus{border-color:var(--acc2);background:#fff}
+.top-actions{display:flex;gap:8px}
+
+/* layout */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr) 420px;height:calc(100vh - 62px);height:calc(100dvh - 62px)}
+aside,main,#out{overflow:auto}
+aside{background:#fff;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px}
+.side-head{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#tplList{display:flex;flex-direction:column;gap:6px}
+.tpl{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid transparent;background:transparent;border-radius:12px;padding:8px;width:100%}
+.tpl:hover{background:var(--bg)}
+.tpl.on{background:var(--accbg);border-color:#99f6e4}
+.tpl .ini{width:34px;height:34px;border-radius:9px;background:#e2e8f0;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.tpl.on .ini{background:var(--acc);color:#fff}
+.tpl b{display:block;font-size:14.5px}
+.tpl small{color:var(--muted);font-size:12px}
+.side-tools{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
+.side-tools .btn{font-weight:500;font-size:14px;justify-content:flex-start}
+
+main{padding:0 22px 40px}
+.jump{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;color:var(--muted)}
+.jump button.has{background:var(--acc);border-color:var(--acc);color:#fff}
+
+.sec{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:14px;overflow:hidden;scroll-margin-top:60px}
+.sec>header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0;font-size:15px}
+.cnt{font-size:12px;font-weight:700;color:var(--acc);background:var(--accbg);border-radius:999px;padding:2px 8px}
+.cnt:empty{display:none}
+.clr{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px 8px;border-radius:8px}
+.clr:hover{background:var(--bg);color:var(--ink)}
+.opts{display:flex;flex-direction:column;gap:6px;padding:10px}
+.opt{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid transparent;border-radius:11px;cursor:pointer;transition:background .12s,border-color .12s;outline:none;position:relative}
+.opt:hover{background:#f8fafc}
+.opt:focus-visible{border-color:#94a3b8}
+.opt.on{background:var(--accbg);border-color:var(--acc2)}
+.chk{width:21px;height:21px;border-radius:50%;border:2px solid #cbd5e1;flex:none;margin-top:1px;display:grid;place-items:center;transition:.12s}
+.opt.on .chk{background:var(--acc);border-color:var(--acc)}
+.opt.on .chk::after{content:"";width:6px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.txt{flex:1;min-width:0}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#047857;background:#d1fae5;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.txt input{font:inherit;border:0;border-bottom:2px solid #94a3b8;background:#eef2f6;border-radius:6px 6px 0 0;padding:1px 6px;width:4.4em;text-align:center;outline:none;color:var(--ink)}
+.txt input.mid{width:7.5em}
+.txt input.wide{width:min(100%,24em);text-align:left}
+.txt input:focus{border-bottom-color:var(--acc);background:#fff;box-shadow:0 0 0 3px #99f6e455}
+.opt.on .txt input:placeholder-shown{background:#fef3c7;border-bottom-color:#f59e0b}
+.txt select{font:inherit;font-weight:600;color:var(--acc);border:1.5px solid #99f6e4;background:#fff;border-radius:999px;padding:1px 6px;max-width:100%}
+.notes{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:12px 16px}
+.notes h3{margin:0 0 8px;font-size:15px}
+.notes textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;resize:vertical;outline:none}
+.notes textarea:focus{border-color:var(--acc2)}
+
+/* output */
+#out{background:#e9edf1;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px}
+.out-head{display:flex;align-items:center;gap:8px}
+.out-head b{font-size:14px}
+.out-head span{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.paper{background:#fff;border-radius:6px;box-shadow:0 2px 12px rgba(15,23,42,.1);padding:28px 30px;font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.35;min-height:260px;flex:1;outline:none;overflow:auto;white-space:pre-wrap;word-wrap:break-word}
+.paper:focus{box-shadow:0 0 0 3px #99f6e4,0 2px 12px rgba(15,23,42,.1)}
+.paper mark{background:var(--warn);padding:0 2px;border-radius:2px}
+.paper .ph{color:#94a3b8;font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;white-space:normal}
+.tog{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.hint{font-size:12px;color:var(--muted);margin:-4px 0 0}
+.out-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.out-actions .big{grid-column:1/-1}
+
+/* dialog */
+dialog{border:0;border-radius:18px;padding:0;width:min(760px,94vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+.dlgf{padding:22px;display:flex;flex-direction:column;gap:12px}
+.dlgf h2{margin:0;font-size:19px}
+.dlgf label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:13.5px}
+.dlgf input,.dlgf textarea{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:10px;padding:10px;outline:none}
+.dlgf textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;min-height:42vh;resize:vertical}
+.dlgf input:focus,.dlgf textarea:focus{border-color:var(--acc2)}
+.muted{color:var(--muted);font-size:13.5px;margin:0}
+.help{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.help code{background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px;white-space:nowrap}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.row .left{margin-right:auto}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;transition:.25s;z-index:100;display:flex;gap:14px;align-items:center;pointer-events:none;max-width:92vw}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:transparent;border:0;color:#5eead4;font-weight:700}
+
+.only-mobile{display:none!important}
+.overlay{display:none}
+
+@media (max-width:1150px){
+  .layout{grid-template-columns:minmax(0,1fr) 380px}
+  aside{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:50;transform:translateX(-100%);transition:.25s;box-shadow:0 0 40px rgba(0,0,0,.2)}
+  aside.open{transform:none}
+  .overlay.show{display:block;position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:40}
+  .only-mobile{display:inline-flex!important}
+}
+@media (max-width:780px){
+  .top{padding:0 10px;gap:8px}
+  .brand small,.top-actions .lbl{display:none}
+  .search{max-width:none}
+  .layout{display:block;height:auto}
+  main{padding:0 10px 10px}
+  #out{border:0;padding:10px 10px 90px}
+  .paper{padding:20px 18px;min-height:200px}
+  .opts{padding:6px}
+  .opt{padding:10px 8px}
+  #mobileBar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px;display:flex!important}
+  #mobileBar .btn{flex:1}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button id="menuBtn" class="icon-btn only-mobile" aria-label="Menu">☰</button>
+  <div class="brand"><span class="logo">R</span><div><b>Referti Rapidi</b><small id="curName"></small></div></div>
+  <div class="search"><input id="q" type="search" placeholder="Cerca una frase… (es. cisti, calcolo)"></div>
+  <div class="top-actions">
+    <button id="normalBtn" class="btn ghost" title="Seleziona le frasi di normalità nelle sezioni vuote">✓<span class="lbl"> Tutto nella norma</span></button>
+    <button id="resetBtn" class="btn ghost" title="Nuovo referto (azzera le selezioni)">↺<span class="lbl"> Nuovo</span></button>
+  </div>
+</header>
+
+<div class="overlay" id="overlay"></div>
+
+<div class="layout">
+  <aside id="side">
+    <div class="side-head">I miei referti</div>
+    <nav id="tplList"></nav>
+    <button id="addTpl" class="btn primary full">+ Nuovo referto da testo</button>
+    <div class="side-tools">
+      <button id="editTpl" class="btn ghost full">✎ Modifica modello attuale</button>
+      <button id="exportBtn" class="btn ghost full">⬇ Esporta backup modelli</button>
+      <button id="importBtn" class="btn ghost full">⬆ Importa backup</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div id="jump" class="jump"></div>
+    <div id="sections"></div>
+  </main>
+
+  <section id="out">
+    <div class="out-head"><b>Referto</b><span id="count"></span></div>
+    <div id="preview" class="paper" spellcheck="false"></div>
+    <p class="hint">Puoi anche correggere a mano il testo qui sopra prima di copiarlo.</p>
+    <label class="tog"><input type="checkbox" id="gap" checked> Riga vuota tra le sezioni</label>
+    <div class="out-actions">
+      <button id="copyBtn" class="btn primary big">⧉ Copia · Times New Roman 12</button>
+      <button id="shareBtn" class="btn">↗ Condividi</button>
+      <button id="wordBtn" class="btn">⬇ Scarica Word</button>
+    </div>
+  </section>
+</div>
+
+<div id="mobileBar" class="only-mobile">
+  <button id="mView" class="btn">Vedi referto</button>
+  <button id="mCopy" class="btn primary">⧉ Copia</button>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   MODELLO PREDEFINITO: ECO ADDOME
+   Sintassi:
+   ## Titolo         -> nuova sezione
+   riga vuota        -> separa una frase dall'altra
+   * all'inizio      -> frase di normalità (usata da "Tutto nella norma")
+   [__]              -> campo misura da compilare
+   [data] / [testo]  -> campo da compilare (il nome è il suggerimento)
+   {destro|sinistro} -> rotella di scelta
+   ===================================================================== */
+const ECO_ADDOME = `## Quesito diagnostico
+Quesito diagnostico: [testo]
+
+## Confronto con precedenti
+Confronto con precedente indagine ecografica del [data].
+
+Confronto con precedente indagine ecografica eseguita in altra sede in data [data].
+
+Si prende visione di precedente indagine ecografica eseguita in altra sede il [data] di cui non sono disponibili le immagini in visione all'atto della refertazione.
+
+Confronto con precedenti indagini ecografiche eseguite in altre sedi in data [data], [data] e [data].
+
+Si prende visione di precedente esame TC del [data].
+
+Si prende visione di precedente esame TC eseguita in altra sede in data [data].
+
+Non disponibili precedenti indagini per confronto all’atto della refertazione.
+
+## Limiti dell'esame
+Esame limitato dalla scarsa compliance respiratoria del paziente.
+
+Esame limitato dalla presenza di diffuso meteorismo intestinale.
+
+Esame limitato dalla scarsa compliance respiratoria del paziente, dalla presenza di diffuso meteorismo intestinale e dal decubito supino obbligato.
+
+## Fegato
+*Fegato di dimensioni nei limiti di norma, a profili regolari con struttura parenchimale omogenea e normoriflettente; esente da tumefazioni focali sospette in senso patologico.
+
+Fegato di dimensioni nei limiti a ecostruttura lievemente steatosica; esente da tumefazioni focali sospette in senso patologico.
+
+Fegato di dimensioni lievemente ingrandite, a profili arrotondati e struttura iperriflettente in franca steatosi, per quanto valutabile esente da lesioni focali sospette in senso patologico.
+
+Fegato di aspetto dismorfico, profili retratti e struttura marcatamente disomogenea da aspetto cirrotico; per quanto valutabile esente da lesioni focali sospette in senso patologico.
+
+Fegato esplorabile solo per via intercostale per “interpositio coli”, esso per quanto valutabile presenta profili regolari con struttura parenchimale omogenea esente da lesioni focali sospette in senso patologico.
+
+## Fegato – lesioni focali
+Formazione cistica epatica di [__] mm al [__]° segmento epatico. Reperto da riferire in prima ipotesi a cisti biliare semplice.
+
+Si osservano alcune formazioni cistiche, la maggiore di [__] mm al [__]° segmento epatico. Reperti da riferire in prima ipotesi a cisti biliari semplici.
+
+Presenza di calcificazione parenchimale di [__] mm al [__]° segmento epatico in esiti aspecifici.
+
+Si osservano alcune calcificazioni parenchimali, la maggiore di [__] mm al [__]° segmento epatico in esiti aspecifici.
+
+Formazione iperecogena di circa [__] mm al [__]° segmento epatico riferibile ad angioma.
+
+Si osservano alcune formazioni iperecogene, la maggiore di [__] mm al [__]° segmento epatico, tali rilievi sono riferibili in prima ipotesi ad angiomi.
+
+Note formazioni iperecogene riferibili ad angiomi; si segnalano le due più significative:
+- di circa [__] (VS [__] mm) al [__]° segmento epatico.
+- di circa [__] (VS [__] mm) al [__]° segmento epatico.
+
+Formazione ipoecogena di circa [__] mm al [__]° segmento epatico, reperto di non univoca interpretazione, per una migliore valutazione si consiglia approfondimento diagnostico tramite {RM con mdc|TC con mdc}.
+
+Multiple formazioni disomogeneamente ipoecogene, la maggiore di [__] mm al [__]° segmento epatico, tali rilievi sono di non univoca interpretazione, per una migliore valutazione si consiglia approfondimento diagnostico tramite {TC con mdc|RM con mdc}.
+
+Falda di versamento pleurico sovradiaframmatica destra di spessore fino a [__] mm meritevole, se non nota, di approfondimento con RX torace.
+
+## Colecisti
+*Colecisti normodistesa, con pareti di spessore regolare, non evidenti calcoli endoluminali.
+
+Colecisti contratta con lume di dimensioni ridotte, non valutabile.
+
+Colecisti normodistesa, con pareti di spessore regolare, presenza di calcolo endoluminale in sede declive (diametro di circa [__] mm).
+
+Colecisti normodistesa, con pareti di spessore regolare, presenza di multipli calcoli endoluminali in sede declive.
+
+Colecisti mal valutabile con pareti ispessite e iperecogene con cono d'ombra posteriore in possibile quadro flogistico cronico.
+
+Colecisti di aspetto idropico caratterizzata da ispessimento parietale {pluristratificato|slaminato} (spessore fino a circa [__] mm) con film fluido pericolecistico. Si osserva calcolo infundibolare di circa [__] mm.
+
+Colecisti distesa, mal valutabile in gran parte occupata da abbondante materiale denso (sludge biliare).
+
+Si osserva modesta quota di fango biliare in sede declive.
+
+## Colecisti – parete e polipi
+Colecisti normodistesa, con microdeposito colesterinico tenacemente adeso alla parete in sede declive VS piccolo polipo di parete (diametro massimo di circa [__] mm). Per una migliore valutazione utile follow up a 6 mesi.
+
+Colecisti normodistesa, con piccoli ispessimenti di parete in sede declive e antideclive (il maggiore con diametro massimo di circa [__] mm). Per una migliore valutazione utile follow up a 6 mesi.
+
+Colecisti normodistesa, con ispessimento focale di parete (spessore massimo di circa [__] mm) da riferire in prima ipotesi a focale area di adenomiomatosi.
+
+## Vie biliari
+In esiti di colecistectomia, non dilatate le vie biliari.
+
+In esiti di colecistectomia, lieve dilatazione vicariante delle vie biliari (calibro della via biliare principale di circa [__] mm).
+
+Si osserva ectasia della via biliare principale all'ilo, calibro fino a circa [__] mm.
+
+Si osserva ectasia delle vie biliari intra epatiche, in presenza di diffusa aerobilia, in particolare all'emisistema di {destra|sinistra}. Dilatazione della via biliare principale (calibro fino a [__] mm); in presenza di aerobilia.
+
+## Pancreas
+*Non grossolane tumefazioni nelle porzioni esplorabili della loggia pancreatica.
+
+Loggia pancreatica non valutabile per interposto meteorismo.
+
+Pancreas in involuzione fibro-adiposa.
+
+Al passaggio testa-corpo pancreatico si osserva la presenza di alterazione ovalare ipoecogena di circa [__] mm; rilievo sospetto per IPMN, per una migliore valutazione si consiglia approfondimento diagnostico tramite RM con sequenze colangiografiche.
+
+A livello della testa del pancreas dubbia formazione ipoecogena di [__] mm, che in relazione alla lieve ectasia del dotto pancreatico principale e delle vie biliari extraepatiche risulta prudenzialmente meritevole di approfondimento TC con mdc.
+
+Pancreas di aspetto disomogeneo contenente plurime formazioni calcifiche, si associa dilatazione del dotto di Wirsung. Reperti meritevoli di approfondimento con RM addome superiore con MdC e sequenze colangiografiche.
+
+## Milza
+*Milza di dimensioni nei limiti di norma, con struttura omogenea.
+
+Milza con diametro bipolare di circa [__] cm, con struttura omogenea.
+
+Milza di dimensioni aumentate, diametro bipolare di circa [__] cm.
+
+Splenomegalia, diametro bipolare di circa [__] cm.
+
+Esiti di splenectomia.
+
+Milza mal valutabile per “interpositio coli”.
+
+## Milza – reperti
+All’interno del parenchima splenico, in sede {polare superiore|ilare|polare inferiore}, si osserva la presenza di formazione anecogena di circa [__] mm; reperto da riferire in prima ipotesi a cisti splenica.
+
+All’interno del parenchima splenico, in sede {polare superiore|ilare|polare inferiore}, si osserva la presenza di formazione iperecogena di circa [__] mm; reperto da riferire in prima ipotesi ad angioma splenico.
+
+Ulteriore formazione con caratteristiche analoghe in sede {polare superiore|ilare|polare inferiore} di circa [__] mm.
+
+In adiacenza, in sede {polare superiore|ilare|polare inferiore}, si osserva la presenza di formazione tondeggiante con dimensioni massime di circa [__] mm a struttura parenchimatosa omogenea; reperto in prima ipotesi riferibile a milza accessoria.
+
+In adiacenza si osserva la presenza di formazione tondeggiante in sede {ilare|polare superiore|polare inferiore} con dimensioni massime di circa [__] mm a pareti calcifiche e dotata al suo interno di segnale eco-Doppler; tale reperto, pur di non univoca interpretazione, può essere espressione di formazione pseudoaneurismatica di pertinenza dell’arteria splenica e per tale ragione è meritevole di approfondimento TC con MDC.
+
+Falda fluida perisplenica di spessore fino a [__] mm.
+
+Falda di versamento pleurico sovradiaframmatica sinistra di spessore fino a [__] mm meritevole, se non nota, di approfondimento con RX torace.
+
+## Reni
+*Reni di dimensioni nei limiti di norma con spessore parenchimale conservato e margini regolari.
+
+Reni di dimensioni e spessore parenchimale lievemente ridotto a margini regolari.
+
+Reni caratterizzati da spessore parenchimale e dimensioni ridotte con diffuse note di nefroangiosclerosi senile con accentuazione degli echi in sede pielica compatibilmente con concrezioni prelitiasiche.
+
+Rene {destro|sinistro} in sede di dimensioni nei limiti superiori di norma per ipertrofia compensatoria. Esso presenta spessore parenchimale conservato e margini regolari. Non idronefrosi.
+
+In noti esiti di nefrectomia {destra|sinistra} non evidenti grossolane tumefazioni sospette per recidiva loco-regionale di malattia.
+
+In noti esiti di nefrectomia {destra|sinistra} loggia renale mal valutabile per “interpositio coli”.
+
+Reni di aspetto atrofico iperecogeno mal riconoscibili; si osservano multiple cisti semplici bilaterali, la maggiore di circa [__] mm {in sede polare superiore|al terzo medio|in sede polare inferiore} del rene {destro|sinistro}.
+
+Rene trapiantato in FID di aspetto nei limiti, presenta alcune cisti semplici la maggiore {in sede polare superiore|al terzo medio|in sede polare inferiore} di circa [__] mm. Pervia l'arteria renale con flusso sostanzialmente conservato; non visualizzabile il punto di anastomosi per interposto meteorismo. IR aumentati. Non idronefrosi.
+
+## Reni – vie escretrici
+*Non idronefrosi bilateralmente.
+
+Modesta ectasia delle cavità calico-pieliche bilateralmente, maggiore a {destra|sinistra} (calibro massimo del bacinetto renale di circa [__] mm), in presenza di vescica sovradistesa di probabile significato funzionale. Dopo minzione si osserva riduzione di calibro a entrambi i bacinetti.
+
+Modesta ectasia della cavità calico-pielica di {destra|sinistra} (diametro antero-posteriore del bacinetto renale di circa [__] mm) in idronefrosi di grado {I|II|III|IV}; in relazione al quadro clinico e all’assenza di calcoli endoureterali ecograficamente documentabili si consiglia valutazione urologica ed eventuale approfondimento con TC senza mdc.
+
+Modesta ectasia della cavità calico-pielica di {destra|sinistra} (diametro antero-posteriore del bacinetto renale di circa [__] mm) in idronefrosi di grado {I|II|III|IV}; si associa lieve dilatazione dell'uretere prossimale (calibro fino a circa [__] mm) in presenza di calcolo endoureterale di circa [__] mm. Si consiglia valutazione urologica urgente ed eventuale approfondimento con TC senza mdc.
+
+## Reni – calcoli
+*Non evidenti immagini di calcoli renali ecograficamente documentabili.
+
+Si osserva qualche millimetrico spot iperecogeno privo di cono d’ombra posteriore ma non si notano immagini riferibili a formazioni calcolotiche tecnicamente rilevabili.
+
+A {destra|sinistra} si riconosce la presenza di formazione litiasica di circa [__] mm nel gruppo caliceale {superiore|medio|inferiore}.
+
+Da ambo i lati si riconosce la presenza di alcune formazioni litiasiche le maggiori al gruppo caliceale {superiore|medio|inferiore} di destra di circa [__] mm e nel gruppo caliceale {superiore|medio|inferiore} di sinistra fino a circa [__] mm.
+
+Voluminoso calcolo endopelvico nel bacinetto renale {destro|sinistro} (diametro di circa [__] mm).
+
+## Reni – pareti e corticale
+Si osserva ispessimento delle pareti calico-pieliche fino a circa [__] mm; tali reperti sono sospetti in senso infettivo/infiammatorio e sono meritevoli di correlazione con il dato laboratoristico.
+
+Presenza di alcune indentature corticali come in esiti nefritici.
+
+## Reni – cisti e lesioni
+Cisti semplice di circa [__] mm {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro}.
+
+Piccole cisti semplici bilaterali.
+
+Cisti semplici bilaterali, la maggiore di circa [__] mm {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro}.
+
+Cisti semplici bilaterali, {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro} si osserva la presenza di formazione cistica di circa [__] mm a pareti sottili con filiforme setto nel contesto.
+
+Cisti semplici bilaterali, {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro} si osserva la presenza di formazione cistica di circa [__] mm a pareti ispessite con multipli setti nel contesto; reperto da riferire in prima ipotesi a cisti complessa; per una migliore valutazione si consiglia approfondimento diagnostico tramite {RM con mdc|TC con mdc}.
+
+Cisti semplici bilaterali, {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro} si osserva la presenza di formazione cistica di circa [__] mm a contenuto disomogeneo; reperto da riferire in prima ipotesi a cisti con contenuto ematico-proteinaceo.
+
+{Al terzo medio|In sede polare superiore|In sede polare inferiore} del rene {destro|sinistro}, si osserva la presenza di formazione tondeggiante iperecogena di [__] mm, da riferire in prima ipotesi ad angiomiolipoma.
+
+{Al terzo medio|In sede polare superiore|In sede polare inferiore} del rene {destro|sinistro}, si osserva la presenza di formazione esofitica ipoecogena di circa [__] mm, reperto di non univoca interpretazione, per una migliore valutazione si consiglia approfondimento diagnostico tramite {RM con mdc|TC con mdc}.
+
+## Aorta e retroperitoneo
+*Aorta addominale di calibro nei limiti di norma nelle porzioni esplorabili.
+
+Aorta addominale di calibro nei limiti di norma nelle porzioni esplorabili in contesto di diffusa ateromasia parietale calcifica.
+
+Ectasia dell’aorta addominale di calibro massimo di circa [__] mm nelle porzioni esplorabili; si associa diffusa ateromasia parietale calcifica.
+
+Aneurisma dell'aorta addominale di aspetto sacciforme con calibro massimo di circa [__] mm in contesto di diffusa ateromasia parietale calcifica. Si consiglia valutazione specialistica e approfondimento tramite TC con mdc.
+
+In presenza di diffuso meteorismo intestinale il retroperitoneo non è correttamente valutabile.
+
+Alcuni linfonodi con asse corto subcentimetrico in sede retroperitoneale in assenza di evidenti linfoadenomegalie; rilievi ancora compatibili con linfonodi immunoreattivi.
+
+In sede retroperitoneale, si osservano alcuni linfonodi ovalari con asse corto fino a circa [__] mm e morfologia tondeggiante. Tali rilievi sono ancora compatibili con linfonodi immunoreattivi, tuttavia si consiglia prudenziale approfondimento diagnostico tramite {RM con mdc|TC con mdc}.
+
+In esiti di linfadenectomia pelvica si osserva, lungo i vasi iliaci di {destra|sinistra}, la presenza di una raccolta anecogena con spessore fino a [__] mm; reperto riferibile in prima ipotesi a linfocele da valutare in ambito urologico.
+
+## Pelvi – utero e annessi
+*Non tumefazioni patologiche in scavo pelvico.
+
+Non evidenti tumefazioni patologiche in scavo pelvico in esiti di isterectomia.
+
+Utero in asse, antiversoflesso, di dimensioni normali, con endometrio di spessore ed ecogenicità adeguate alla fase del ciclo.
+
+In sede uterina si osserva la presenza di formazione tondeggiante iso-ipoecogena di [__] mm, possibile espressione di fibroma uterino; tale reperto, se non noto, è da indagare in ambito ginecologico.
+
+In sede uterina si osserva la presenza di formazione tondeggiante parzialmente calcifica di [__] mm, possibile espressione di fibroma calcifico; tale reperto, se non noto, è da indagare in ambito ginecologico.
+
+In sede uterina si osserva la presenza di alcune formazioni tondeggianti iso-ipoecogene, possibile espressione di multipli fibromi uterini; tali reperti, se non noti, sono da approfondire in ambito ginecologico.
+
+In corrispondenza della cervice uterina si osserva la presenza di formazione tondeggiante iso-ipoecogena, possibile espressione di cisti di Naboth; tale reperto, se non noto, è da approfondire in ambito ginecologico.
+
+In sede annessiale {destra|sinistra} si osserva la presenza di formazione cistica di circa [__] mm a contenuto omogeneo; tale reperto, se non noto, è da indagare in ambito ginecologico.
+
+Utero gravidico.
+
+Utero fibromatoso.
+
+Il meteorismo dei quadranti inferiori non consente di valutare utero e annessi.
+
+Falda fluida in scavo pelvico di spessore fino a [__] mm in cavo del Douglas.
+
+## Vescica
+*Vescica normodistesa a pareti regolari senza evidenti aggetti solidi endoluminali.
+
+Vescica sovradistesa a pareti regolari senza evidenti aggetti solidi endoluminali.
+
+Vescica ipodistesa senza evidenti aggetti solidi endoluminali.
+
+Vescica scarsamente distesa, scavo pelvico mal valutabile.
+
+Esiti di cistectomia radicale con uretero-cutaneo-stomia.
+
+Vescica normodistesa, con pareti diffusamente ispessite senza evidenti aggetti endoluminali; aspetto riferibile a vescica da sforzo.
+
+Vescica normodistesa, con pareti diffusamente ispessite, formazioni diverticolari di parete e setto iperecogeno di ipertrofia detrusoriale; aspetto riferibile a vescica da sforzo.
+
+Vescica normodistesa, con pareti modicamente ispessite (fino a circa [__] mm); aspetto di possibile significato infiammatorio.
+
+Vescica normodistesa, si osserva la presenza di formazione esofitica alla parete {laterale destra|laterale sinistra|posteriore|anteriore|del fondo} di circa [__] x [__] x [__] mm; per una migliore valutazione si consiglia approfondimento diagnostico con valutazione specialistica urologica e cistoscopia urgente.
+
+Vescica normodistesa, si osserva la presenza di due formazioni esofitiche iperecogene e dotate di vascolarizzazione allo studio color-doppler. Esse sono localizzate alla parete {laterale destra|laterale sinistra|posteriore|anteriore|del fondo} e in adiacenza al trigono vescicale e misurano rispettivamente circa [__] x [__] mm e circa [__] x [__] mm; per una migliore valutazione si consiglia approfondimento diagnostico con indagine di secondo livello e valutazione specialistica urologica.
+
+## Vescica – minzione
+Il volume urinario preminzionale è di circa [__] cc.
+
+Dopo minzione si documenta pressoché completo svuotamento vescicale con residuo stimato di circa [__] cc.
+
+Dopo minzione si documenta svuotamento vescicale parafisiologico con residuo stimato di circa [__] cc.
+
+Dopo minzione si documenta parziale svuotamento vescicale con residuo stimato di circa [__] cc.
+
+## Prostata
+Prostata, indagata per via sovrapubica, nei limiti di norma.
+
+Prostata, indagata per via sovrapubica, nei limiti superiori di norma con diametro trasverso di circa [__] mm. Al suo interno si osservano calcificazioni in esiti flogistici.
+
+Prostata, indagata per via sovrapubica, ingrandita con diametro trasverso di circa [__] mm. Al suo interno si osservano calcificazioni in esiti flogistici. Essa impronta il pavimento vescicale sollevandolo.
+
+Prostata, indagata per via sovrapubica, ingrandita con volume di circa [__] cc. Al suo interno si osservano calcificazioni in esiti flogistici. Essa impronta il pavimento vescicale sollevandolo.
+
+Prostata in esiti di TURP.
+
+Prostata in esiti di radioterapia.
+
+Esiti di prostatectomia; non evidenti tumefazioni sospette per recidiva di malattia.
+
+Al suo interno nella zona periferica a {sinistra|destra} si osserva area ipoecogena da approfondire con RM multiparametrica della prostata (esiti flogistici? altro?).
+
+Sostanzialmente sovrapponibili i restanti rilievi.
+
+## Versamento addominale
+*Non falde di versamento fluido endoaddominale.
+
+Falda fluida in scavo pelvico di spessore fino a [__] mm in cavo del Douglas.
+
+Esile falda di versamento libero endoaddominale prevalentemente distribuita in sede sottoepatica.
+
+Imbibizione liquida in sede omentale a {destra|sinistra}.
+
+Modesto versamento libero lungo le docce parieto-coliche e nello scavo pelvico.
+
+Presenza di discreta falda ascitica periepatica, perisplenica, in doccia parietocolica bilaterale, in scavo pelvico e tra le anse intestinali.
+
+## Urgenza – fossa iliaca / dolore
+All'esplorazione ecografica in fossa iliaca destra non sono identificabili, nei limiti della metodica e in relazione alla presenza di meteorismo intestinale, immagini sospette per appendice ciecale dilatata-infiammata. Tuttavia, al persistere del sospetto clinico-laboratoristico, si consiglia approfondimento con indagine TC con mdc.
+
+All'esplorazione ecografica in fossa iliaca destra si osserva un’immagine tubulare a fondo cieco avente calibro fino a [__] mm, compatibile con appendice ciecale dilatata; si associa iperecogenicità del tessuto adiposo circostante dotato di iperemia allo studio color-doppler.
+
+Contestualmente si osserva immagine iperecogena con sbarramento acustico di circa [__] mm, immagine attribuibile a coprolita appendicolare.
+
+Tali reperti, da correlare al dato laboratoristico, sono sospetti per appendicite acuta.
+
+Il dolore elettivo riferito dalla paziente è suscitato dalla compressione dell'ovaio {destro|sinistro}, che presenta dimensioni di circa [__] x [__] mm ed è sede di piccole cisti semplici di verosimile significato funzionale; si associa esile falda di versamento fluido periannessiale. Tali rilievi sono ancora di possibile significato parafisiologico, tuttavia si consiglia prudenziale approfondimento in ambito ginecologico.
+
+Non idronefrosi né falde fluide perirenali bilateralmente.
+
+Non dilatazione delle VB intra ed extraepatiche. Colecisti senza evidenza di ispessimento parietale né falde fluide pericolecistiche.
+
+Non ulteriori reperti ecografici addominali significativi.
+
+## Altro
+All'esplorazione ecografica in corrispondenza regione algica in anamnesi si riscontra la presenza di lieve diffuso ispessimento delle pareti piloriche (spessore massimo di circa [__] mm) nei limiti della metodica e in relazione alla presenza di meteorismo intestinale immagini sospette per mucosa gastrica ispessita e infiammata.
+
+In relazione alla sintomatologia può essere utile una RM del rachide lombo-sacrale per esclusione di eventuali protrusioni erniarie.
+`;
+
+/* Puoi aggiungere qui altri modelli fissi (visibili su tutti i dispositivi):
+   { id:'eco-tiroide', name:'Eco tiroide', body:`## Tiroide\n*Tiroide ...` } */
+const DEFAULTS = [
+  { id: 'eco-addome', name: 'Eco addome', body: ECO_ADDOME }
+];
+
+/* ===================== APP ===================== */
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const LS = 'rr_templates_v1', LSD = 'rr_drafts_v1', LSC = 'rr_cur_v1';
+const TOK = /\[([^\]]*)\]|\{([^}]*)\}/g;
+const EMPTY = '\u0000';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const escBr = s => esc(s).replace(/\n/g, '<br>');
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const ls = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let T = ls.get(LS, null);
+if (!Array.isArray(T) || !T.length) T = DEFAULTS.map(x => ({...x}));
+// aggiunge eventuali modelli fissi nuovi non ancora presenti
+DEFAULTS.forEach(d => { if (!T.some(t => t.id === d.id)) T.push({...d}); });
+let curId = ls.get(LSC, T[0].id);
+if (!T.some(t => t.id === curId)) curId = T[0].id;
+let drafts = {};
+try { drafts = JSON.parse(sessionStorage.getItem(LSD)) || {}; } catch (e) {}
+let P = [];
+
+const save = () => ls.set(LS, T);
+const cur = () => T.find(t => t.id === curId) || T[0];
+const D = () => drafts[curId] || (drafts[curId] = { sel: {}, val: {}, notes: '' });
+const persistDraft = () => { try { sessionStorage.setItem(LSD, JSON.stringify(drafts)); } catch (e) {} };
+
+/* ---------- parsing ---------- */
+function parse(body) {
+  const sections = []; let cur = null, buf = [];
+  const flush = () => {
+    const t = buf.join('\n').trim(); buf = [];
+    if (!t) return;
+    if (!cur) { cur = { title: 'Generale', options: [] }; sections.push(cur); }
+    let star = false, text = t;
+    if (text.startsWith('*')) { star = true; text = text.slice(1).trim(); }
+    cur.options.push({ text, star });
+  };
+  for (const line of body.replace(/\r/g, '').split('\n')) {
+    if (/^\s*##/.test(line)) { flush(); cur = { title: line.replace(/^\s*##\s*/, '').trim() || 'Sezione', options: [] }; sections.push(cur); continue; }
+    if (!line.trim()) { flush(); continue; }
+    buf.push(line.trimEnd());
+  }
+  flush();
+  return sections.filter(s => s.options.length);
+}
+
+/* testo incollato "grezzo" (come da Word) -> modello */
+function convertRaw(raw) {
+  const isSep = l => /^\s*[-—–_=·.]{5,}\s*$/.test(l);
+  const groups = [[]];
+  for (const l of raw.replace(/\r/g, '').split('\n')) {
+    if (isSep(l)) { groups.push([]); continue; }
+    groups[groups.length - 1].push(
+      l.replace(/\/{2,}/g, '[__]')
+       .replace(/(\s)\/(\s*)(mm|cc|cm)\b/g, '$1[__] $3')
+       .replace(/\s+$/, '')
+    );
+  }
+  let n = 0;
+  return groups.filter(g => g.some(l => l.trim())).map(g => {
+    n++;
+    const first = g.find(l => l.trim()).trim().replace(/[^\p{L}\s']/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
+    return `## ${n}. ${first || 'Sezione'}\n` + g.join('\n').trim();
+  }).join('\n\n');
+}
+
+/* ---------- rendering ---------- */
+function optHTML(text, k) {
+  const d = D(); let i = 0, last = 0, out = '';
+  text.replace(TOK, (m, inp, ch, off) => {
+    out += escBr(text.slice(last, off)); last = off + m.length;
+    const key = k + '.' + (i++);
+    if (ch !== undefined) {
+      const opts = ch.split('|').map(s => s.trim());
+      const v = d.val[key] ?? opts[0];
+      out += `<select data-key="${key}" aria-label="scelta">${opts.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    } else {
+      const lab = inp.trim();
+      const isNum = /^_*$/.test(lab);
+      const wide = /testo|text|quesito|note/i.test(lab);
+      out += `<input data-key="${key}" class="${wide ? 'wide' : isNum ? '' : 'mid'}" placeholder="${isNum ? '…' : esc(lab)}"${isNum ? ' inputmode="decimal"' : ''} value="${esc(d.val[key] || '')}" autocomplete="off">`;
+    }
+    return m;
+  });
+  return out + escBr(text.slice(last));
+}
+
+function renderList() {
+  const ini = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  $('#tplList').innerHTML = T.map(t =>
+    `<button class="tpl${t.id === curId ? ' on' : ''}" data-id="${esc(t.id)}"><span class="ini">${esc(ini(t.name))}</span><span><b>${esc(t.name)}</b><small>${parse(t.body).length} sezioni</small></span></button>`
+  ).join('');
+  $('#curName').textContent = cur().name;
+  document.title = cur().name + ' · Referti Rapidi';
+}
+
+function renderSections() {
+  P = parse(cur().body);
+  const d = D();
+  let h = '';
+  P.forEach((s, si) => {
+    h += `<section class="sec" id="sec${si}"><header><h3>${esc(s.title)}</h3><span class="cnt"></span><button class="clr" data-si="${si}">Azzera</button></header><div class="opts">`;
+    s.options.forEach((o, oi) => {
+      const k = si + '.' + oi;
+      h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}" tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}</div></div>`;
+    });
+    h += '</div></section>';
+  });
+  h += `<div class="notes"><h3>Note / testo libero</h3><textarea id="notes" placeholder="Testo aggiuntivo che verrà messo in fondo al referto…">${esc(d.notes)}</textarea></div>`;
+  $('#sections').innerHTML = h;
+  $('#jump').innerHTML = P.map((s, si) => `<button data-si="${si}">${esc(s.title)}</button>`).join('');
+  applySearch();
+  update();
+}
+
+function fill(text, k) {
+  const d = D(); let i = 0, empty = 0;
+  const plain = text.replace(TOK, (m, inp, ch) => {
+    const key = k + '.' + (i++);
+    if (ch !== undefined) return d.val[key] ?? ch.split('|')[0].trim();
+    const v = (d.val[key] || '').trim();
+    if (!v) { empty++; return EMPTY; }
+    return v;
+  });
+  return { plain, empty };
+}
+
+function update() {
+  const d = D(); const groups = []; let empty = 0, n = 0;
+  P.forEach((s, si) => {
+    const lines = []; let c = 0;
+    s.options.forEach((o, oi) => {
+      const k = si + '.' + oi;
+      if (!d.sel[k]) return;
+      const f = fill(o.text, k); empty += f.empty; c++; n++;
+      lines.push(...f.plain.split('\n'));
+    });
+    const sec = document.getElementById('sec' + si);
+    if (sec) sec.querySelector('.cnt').textContent = c ? c + (c > 1 ? ' scelte' : ' scelta') : '';
+    const j = $(`#jump button[data-si="${si}"]`);
+    if (j) j.classList.toggle('has', c > 0);
+    if (lines.length) groups.push(lines);
+  });
+  if (d.notes.trim()) groups.push(d.notes.trim().split('\n'));
+  const gap = $('#gap').checked;
+  let html = '';
+  groups.forEach((g, gi) => {
+    if (gi && gap) html += '<div><br></div>';
+    g.forEach(l => html += `<div>${esc(l).replace(/\u0000/g, '<mark>___</mark>') || '<br>'}</div>`);
+  });
+  const pv = $('#preview');
+  if (html) { pv.innerHTML = html; pv.contentEditable = 'true'; }
+  else { pv.innerHTML = '<div class="ph">Tocca le frasi per comporre il referto. Il testo apparirà qui, pronto da copiare.</div>'; pv.contentEditable = 'false'; }
+  $('#count').textContent = n ? `${n} frasi${empty ? ` · ${empty} campi vuoti` : ''}` : '';
+  $('#mView').textContent = n ? `Vedi referto (${n})` : 'Vedi referto';
+  persistDraft();
+}
+
+/* ---------- interazioni ---------- */
+function setOpt(el, on) {
+  const k = el.dataset.k, d = D();
+  if (on) d.sel[k] = true; else delete d.sel[k];
+  el.classList.toggle('on', on);
+  el.setAttribute('aria-checked', on);
+}
+
+$('#sections').addEventListener('click', e => {
+  const clr = e.target.closest('.clr');
+  if (clr) {
+    $$(`#sec${clr.dataset.si} .opt.on`).forEach(o => setOpt(o, false));
+    update(); return;
+  }
+  if (e.target.closest('input,select,textarea')) return;
+  const o = e.target.closest('.opt'); if (!o) return;
+  const on = !o.classList.contains('on');
+  setOpt(o, on); update();
+  if (on) {
+    const firstEmpty = [...o.querySelectorAll('input')].find(i => !i.value);
+    if (firstEmpty) firstEmpty.focus();
+  }
+});
+$('#sections').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opt')) { e.preventDefault(); e.target.click(); }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+    // passa al campo successivo della stessa frase
+    e.preventDefault();
+    const ins = [...e.target.closest('.opt').querySelectorAll('input,select')];
+    const nx = ins[ins.indexOf(e.target) + 1];
+    if (nx) nx.focus(); else e.target.blur();
+  }
+});
+function onField(e) {
+  const t = e.target;
+  if (t.id === 'notes') { D().notes = t.value; update(); return; }
+  if (!t.dataset.key) return;
+  D().val[t.dataset.key] = t.value;
+  const o = t.closest('.opt');
+  if (o && !o.classList.contains('on') && (t.tagName === 'SELECT' || t.value)) setOpt(o, true);
+  update();
+}
+$('#sections').addEventListener('input', onField);
+$('#sections').addEventListener('change', onField);
+
+$('#jump').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.getElementById('sec' + b.dataset.si).scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+function applySearch() {
+  const q = norm($('#q').value.trim());
+  $$('.opt').forEach(o => { o.hidden = !!q && !o.classList.contains('on') && !norm(o.textContent).includes(q); });
+  $$('.sec').forEach(s => { s.hidden = !s.querySelector('.opt:not([hidden])'); });
+}
+$('#q').addEventListener('input', applySearch);
+
+$('#gap').addEventListener('change', update);
+
+$('#normalBtn').onclick = () => {
+  const d = D(); let c = 0;
+  P.forEach((s, si) => {
+    if (s.options.some((o, oi) => d.sel[si + '.' + oi])) return;
+    s.options.forEach((o, oi) => { if (o.star) { d.sel[si + '.' + oi] = true; c++; } });
+  });
+  renderSections();
+  toast(c ? `Aggiunte ${c} frasi di normalità nelle sezioni vuote` : 'Nessuna sezione vuota con frase di normalità');
+};
+
+$('#resetBtn').onclick = () => {
+  const backup = JSON.parse(JSON.stringify(D()));
+  drafts[curId] = { sel: {}, val: {}, notes: '' };
+  $('#q').value = '';
+  renderSections();
+  $('#main').scrollTop = 0;
+  toast('Nuovo referto: selezioni azzerate', 'Annulla', () => { drafts[curId] = backup; renderSections(); });
+};
+
+/* ---------- copia / condividi / word ---------- */
+const FONT = "font-family:'Times New Roman',Times,serif;font-size:12pt";
+function exportData() {
+  const pv = $('#preview');
+  if (pv.querySelector('.ph')) return null;
+  const txt = [...pv.childNodes].map(n => n.nodeType === 3 ? n.textContent : n.innerText.replace(/\n$/, ''))
+    .join('\n').replace(/ /g, ' ').replace(/\n+$/, '');
+  if (!txt.trim()) return null;
+  const lines = txt.split('\n');
+  const html = `<div style="${FONT}">` + lines.map(l =>
+    `<p style="margin:0;${FONT}"><span style="${FONT}">${l.trim() ? esc(l) : '&nbsp;'}</span></p>`).join('') + '</div>';
+  return { plain: txt, html, empties: (txt.match(/___/g) || []).length };
+}
+function warnEmpty(x, msg) {
+  toast(x.empties ? `${msg} · attenzione: ${x.empties} campi vuoti (___)` : msg);
+}
+async function copy() {
+  const x = exportData();
+  if (!x) return toast('Seleziona prima qualche frase');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([x.html], { type: 'text/html' }),
+      'text/plain': new Blob([x.plain], { type: 'text/plain' })
+    })]);
+  } catch (e) {
+    const box = document.createElement('div');
+    box.innerHTML = x.html; box.contentEditable = 'true';
+    box.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(box);
+    const r = document.createRange(); r.selectNodeContents(box);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('copy'); s.removeAllRanges(); box.remove();
+  }
+  warnEmpty(x, '✓ Copiato in Times New Roman 12');
+}
+$('#copyBtn').onclick = copy;
+$('#mCopy').onclick = copy;
+
+$('#shareBtn').onclick = async () => {
+  const x = exportData();
+  if (!x) return toast('Seleziona prima qualche frase');
+  if (navigator.share) {
+    try { await navigator.share({ title: cur().name, text: x.plain }); } catch (e) {}
+  } else { copy(); }
+};
+
+$('#wordBtn').onclick = () => {
+  const x = exportData();
+  if (!x) return toast('Seleziona prima qualche frase');
+  const doc = `﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Referto</title><style>body,p{${FONT};margin:0}</style></head><body>${x.html}</body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([doc], { type: 'application/msword' }));
+  const dt = new Date();
+  a.download = `${cur().name.replace(/[^\w\- ]+/g, '').trim() || 'Referto'} ${dt.getDate()}-${dt.getMonth() + 1}-${dt.getFullYear()}.doc`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  warnEmpty(x, '✓ File Word scaricato');
+};
+
+$('#mView').onclick = () => $('#out').scrollIntoView({ behavior: 'smooth' });
+
+/* ---------- modelli ---------- */
+$('#tplList').addEventListener('click', e => {
+  const b = e.target.closest('.tpl'); if (!b) return;
+  curId = b.dataset.id; ls.set(LSC, curId);
+  $('#q').value = '';
+  renderAll(); closeSide();
+  $('#main').scrollTop = 0;
+});
+
+const HELP = `<div class="help">
+<code>## Titolo</code><span>inizia una nuova sezione</span>
+<code>riga vuota</code><span>separa una frase dall'altra</span>
+<code>* all'inizio</code><span>frase di normalità (usata da “Tutto nella norma”)</span>
+<code>[__]</code><span>campo misura da compilare · <code>[data]</code> <code>[testo]</code> campi con suggerimento</span>
+<code>{destro|sinistro}</code><span>rotella di scelta tra più opzioni</span>
+</div>`;
+
+function openDlg(html, onClose) {
+  const d = $('#dlg'); d.innerHTML = html;
+  d.onclose = () => onClose && onClose(d.returnValue, d);
+  d.returnValue = '';
+  d.showModal();
+  return d;
+}
+
+$('#addTpl').onclick = () => {
+  closeSide();
+  openDlg(`<form method="dialog" class="dlgf">
+    <h2>Nuovo referto</h2>
+    <p class="muted">Incolla il testo del modello così come lo hai su Word. Le righe di trattini o underscore diventano sezioni, le righe vuote separano le frasi e i “//” diventano campi da compilare. Dopo potrai rinominare le sezioni e aggiungere le rotelle da “Modifica modello”.</p>
+    <label>Nome<input id="nName" required placeholder="es. Eco tiroide"></label>
+    <label>Testo del referto<textarea id="nBody" required placeholder="Incolla qui…"></textarea></label>
+    <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="ok" class="btn primary">Crea referto</button></div>
+  </form>`, (rv, d) => {
+    if (rv !== 'ok') return;
+    const name = d.querySelector('#nName').value.trim(), raw = d.querySelector('#nBody').value;
+    const body = /^\s*##/m.test(raw) ? raw : convertRaw(raw);
+    const t = { id: 't' + Date.now(), name, body };
+    T.push(t); save(); curId = t.id; ls.set(LSC, curId);
+    renderAll();
+    toast(`“${name}” creato con ${parse(body).length} sezioni`, 'Modifica', openEdit);
+  });
+};
+
+function openEdit() {
+  closeSide();
+  const t = cur(); const isDef = DEFAULTS.find(x => x.id === t.id);
+  openDlg(`<form method="dialog" class="dlgf">
+    <h2>Modifica modello</h2>
+    ${HELP}
+    <label>Nome<input id="eName" required value="${esc(t.name)}"></label>
+    <label>Testo del modello<textarea id="eBody" required>${esc(t.body)}</textarea></label>
+    <div class="row">
+      <button value="del" formnovalidate class="btn danger left">Elimina</button>
+      ${isDef ? '<button value="restore" formnovalidate class="btn ghost">Ripristina originale</button>' : ''}
+      <button value="cancel" formnovalidate class="btn ghost">Annulla</button>
+      <button value="ok" class="btn primary">Salva</button>
+    </div>
+  </form>`, (rv, d) => {
+    if (rv === 'ok') {
+      t.name = d.querySelector('#eName').value.trim() || t.name;
+      t.body = d.querySelector('#eBody').value;
+      delete drafts[t.id]; save(); renderAll(); toast('Modello salvato');
+    } else if (rv === 'restore') {
+      if (!confirm('Ripristinare il modello originale? Le tue modifiche a questo modello andranno perse.')) return;
+      t.name = isDef.name; t.body = isDef.body; delete drafts[t.id]; save(); renderAll(); toast('Modello ripristinato');
+    } else if (rv === 'del') {
+      if (!confirm(`Eliminare “${t.name}”?`)) return;
+      T = T.filter(x => x !== t);
+      if (!T.length) T = DEFAULTS.map(x => ({...x}));
+      curId = T[0].id; ls.set(LSC, curId); save(); renderAll(); toast('Modello eliminato');
+    }
+  });
+}
+$('#editTpl').onclick = openEdit;
+
+$('#exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(T, null, 2)], { type: 'application/json' }));
+  a.download = 'referti-modelli-backup.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Backup scaricato: importalo sugli altri dispositivi');
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const arr = JSON.parse(await f.text());
+    if (!Array.isArray(arr)) throw 0;
+    let c = 0;
+    arr.forEach(x => {
+      if (!x || typeof x.name !== 'string' || typeof x.body !== 'string') return;
+      const id = x.id || 't' + Date.now() + c;
+      const i = T.findIndex(t => t.id === id);
+      if (i >= 0) T[i] = { id, name: x.name, body: x.body }; else T.push({ id, name: x.name, body: x.body });
+      c++;
+    });
+    save(); renderAll(); toast(`Importati ${c} modelli`);
+  } catch (err) { toast('File non valido'); }
+};
+
+/* ---------- mobile drawer ---------- */
+const closeSide = () => { $('#side').classList.remove('open'); $('#overlay').classList.remove('show'); };
+$('#menuBtn').onclick = () => { $('#side').classList.add('open'); $('#overlay').classList.add('show'); };
+$('#overlay').onclick = closeSide;
+
+/* ---------- toast ---------- */
+let tt;
+function toast(msg, label, fn) {
+  const el = $('#toast');
+  el.innerHTML = `<span>${esc(msg)}</span>` + (label ? `<button>${esc(label)}</button>` : '');
+  if (label) el.querySelector('button').onclick = () => { el.classList.remove('show'); fn(); };
+  el.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), label ? 5000 : 2600);
+}
+
+function renderAll() { renderList(); renderSections(); }
+renderAll();
+</script>
+</body>
+</html>
