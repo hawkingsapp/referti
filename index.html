@@ -81,6 +81,10 @@ main{padding:0 22px 40px}
 .txt input.wide{width:min(100%,24em);text-align:left}
 .txt input:focus{border-bottom-color:var(--acc);background:#fff;box-shadow:0 0 0 3px #99f6e455}
 .opt.on .txt input:placeholder-shown{background:#fef3c7;border-bottom-color:#f59e0b}
+.dt{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;vertical-align:middle}
+.txt .dt input[type=date]{width:auto;text-align:left;padding:2px 6px;cursor:pointer}
+.dstep{border:0;background:#e2e8f0;color:var(--acc);border-radius:7px;width:26px;height:28px;font-size:17px;font-weight:700;line-height:1;padding:0}
+.dstep:hover{background:#ccfbf1}
 .txt select{font:inherit;font-weight:600;color:var(--acc);border:1.5px solid #99f6e4;background:#fff;border-radius:999px;padding:1px 6px;max-width:100%}
 .notes{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:12px 16px}
 .notes h3{margin:0 0 8px;font-size:15px}
@@ -555,14 +559,29 @@ if (!Array.isArray(T) || !T.length) T = DEFAULTS.map(x => ({...x}));
 DEFAULTS.forEach(d => { if (!T.some(t => t.id === d.id)) T.push({...d}); });
 let curId = ls.get(LSC, T[0].id);
 if (!T.some(t => t.id === curId)) curId = T[0].id;
-let drafts = {};
-try { drafts = JSON.parse(sessionStorage.getItem(LSD)) || {}; } catch (e) {}
+/* date */
+const pad = n => String(n).padStart(2, '0');
+function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function todayISO() { return isoOf(new Date()); }
+function fmtIT(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; }
+
+/* ultima compilazione: salvata nel browser e ripresa all'apertura.
+   Le date vengono riportate a oggi quando cambia il giorno. */
+let drafts = ls.get(LSD, {});
+if (!drafts || typeof drafts !== 'object') drafts = {};
+if (drafts._day !== todayISO()) {
+  for (const id in drafts) {
+    const v = drafts[id] && drafts[id].val;
+    if (v) for (const k in v) if (/^\d{4}-\d{2}-\d{2}$/.test(v[k])) delete v[k];
+  }
+  drafts._day = todayISO();
+}
 let P = [];
 
 const save = () => ls.set(LS, T);
 const cur = () => T.find(t => t.id === curId) || T[0];
 const D = () => drafts[curId] || (drafts[curId] = { sel: {}, val: {}, notes: '' });
-const persistDraft = () => { try { sessionStorage.setItem(LSD, JSON.stringify(drafts)); } catch (e) {} };
+const persistDraft = () => ls.set(LSD, drafts);
 
 /* ---------- parsing ---------- */
 function parse(body) {
@@ -614,6 +633,9 @@ function optHTML(text, k) {
       const opts = ch.split('|').map(s => s.trim());
       const v = d.val[key] ?? opts[0];
       out += `<select data-key="${key}" aria-label="scelta">${opts.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    } else if (/^data$/i.test(inp.trim())) {
+      const v = d.val[key] || todayISO();
+      out += `<span class="dt"><button type="button" class="dstep" data-step="-1" title="Giorno precedente">‹</button><input type="date" data-key="${key}" value="${v}"><button type="button" class="dstep" data-step="1" title="Giorno successivo">›</button></span>`;
     } else {
       const lab = inp.trim();
       const isNum = /^_*$/.test(lab);
@@ -658,6 +680,7 @@ function fill(text, k) {
   const plain = text.replace(TOK, (m, inp, ch) => {
     const key = k + '.' + (i++);
     if (ch !== undefined) return d.val[key] ?? ch.split('|')[0].trim();
+    if (/^data$/i.test(inp.trim())) return fmtIT(d.val[key] || todayISO());
     const v = (d.val[key] || '').trim();
     if (!v) { empty++; return EMPTY; }
     return v;
@@ -709,6 +732,15 @@ $('#sections').addEventListener('click', e => {
   if (clr) {
     $$(`#sec${clr.dataset.si} .opt.on`).forEach(o => setOpt(o, false));
     update(); return;
+  }
+  const st = e.target.closest('.dstep');
+  if (st) {
+    const inp = st.parentNode.querySelector('input');
+    const dt = new Date((inp.value || todayISO()) + 'T12:00:00');
+    dt.setDate(dt.getDate() + Number(st.dataset.step));
+    inp.value = isoOf(dt);
+    onField({ target: inp });
+    return;
   }
   if (e.target.closest('input,select,textarea')) return;
   const o = e.target.closest('.opt'); if (!o) return;
@@ -954,6 +986,7 @@ function toast(msg, label, fn) {
 
 function renderAll() { renderList(); renderSections(); }
 renderAll();
+if (Object.keys(D().sel).length) toast('Ho ripreso l’ultimo referto compilato', 'Nuovo vuoto', () => $('#resetBtn').click());
 </script>
 </body>
 </html>
