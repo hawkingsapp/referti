@@ -66,6 +66,47 @@ main{padding:0 22px 40px}
 .cnt:empty{display:none}
 .clr{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px 8px;border-radius:8px}
 .clr:hover{background:var(--bg);color:var(--ink)}
+.mode{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.mode.multi{color:var(--acc);border-color:#99f6e4;background:var(--accbg)}
+.mode+.clr{margin-left:2px}
+
+/* editor visuale */
+#dlg.big{width:min(1000px,96vw);height:92vh;height:92dvh}
+#dlg.big .dlgf{height:100%;padding:16px 18px;gap:10px}
+.ed-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;margin-left:auto}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+.ed-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.ed-tools button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font-size:12.5px;font-weight:600;color:var(--acc)}
+#edVis{flex:1;min-height:0;overflow:auto;background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px}
+#edTxt{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.dlgf #edTxt textarea{flex:1;min-height:200px}
+.esec{background:#fff;border-radius:var(--r);box-shadow:var(--sh);flex:none}
+.esec-h{display:flex;gap:4px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.dlgf .etitle{flex:1;min-width:0;font-weight:700;font-size:15px;border:1px solid transparent;padding:6px 8px}
+.dlgf .etitle:hover{border-color:var(--line)}
+.esec-o{display:flex;gap:16px;flex-wrap:wrap;padding:8px 14px 0}
+.dlgf .esec-o label{flex-direction:row;align-items:center;font-weight:500;font-size:12.5px;color:var(--muted);gap:5px;cursor:pointer}
+.dlgf input[type=checkbox]{padding:0;margin:0}
+.elist{display:flex;flex-direction:column;gap:2px;padding:8px 8px 6px;min-height:24px}
+.eopt{display:flex;gap:10px;align-items:flex-start;padding:4px 6px;border-radius:11px;border:1.5px solid transparent;background:#fff}
+.eopt:focus-within{border-color:#99f6e4}
+.eopt.dragging{border-color:var(--acc2);background:var(--accbg);box-shadow:0 6px 20px rgba(15,23,42,.15);position:relative;z-index:2}
+.grip{width:24px;height:24px;border-radius:50%;border:2px solid #cbd5e1;flex:none;margin-top:6px;display:grid;place-items:center;cursor:grab;touch-action:none;color:#94a3b8;font-size:12px;line-height:1;user-select:none;-webkit-user-select:none}
+.grip:hover{border-color:var(--acc2);color:var(--acc)}
+.eopt.dragging .grip{cursor:grabbing;background:var(--acc);border-color:var(--acc);color:#fff}
+.dlgf .eopt textarea{flex:1;min-width:0;min-height:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;resize:none;border:1px solid transparent;padding:6px 8px;overflow:hidden;background:transparent}
+.dlgf .eopt textarea:hover{border-color:var(--line)}
+.dlgf .eopt textarea:focus{background:#fff;border-color:var(--acc2)}
+.estar{border:1px solid var(--line);background:#fff;color:#94a3b8;border-radius:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;padding:3px 6px;margin-top:7px;flex:none}
+.eopt.star .estar{color:#047857;background:#d1fae5;border-color:#a7f3d0}
+.ebtn,.ex{border:0;background:transparent;color:var(--muted);border-radius:8px;padding:4px 8px;font-size:15px;flex:none}
+.ex{margin-top:4px}
+.ebtn:hover,.ex:hover{background:var(--bg);color:var(--danger)}
+.eadd{margin:0 10px 10px;border:1.5px dashed #cbd5e1;background:transparent;border-radius:10px;padding:7px;color:var(--acc);font-weight:600;width:calc(100% - 20px)}
+.eadd:hover{border-color:var(--acc2);background:var(--accbg)}
+.eaddsec{margin:0;width:100%;background:#fff;flex:none}
 .opts{display:flex;flex-direction:column;gap:6px;padding:10px}
 .opt{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid transparent;border-radius:11px;cursor:pointer;transition:background .12s,border-color .12s;outline:none;position:relative}
 .opt:hover{background:#f8fafc}
@@ -146,6 +187,9 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   .opt{padding:10px 8px}
   #mobileBar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px;display:flex!important}
   #mobileBar .btn{flex:1}
+  .eopt{gap:6px;padding:4px 2px}
+  .dlgf .eopt textarea{font-size:16px}
+  #edVis{padding:8px}
 }
 </style>
 </head>
@@ -185,7 +229,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <div class="out-head"><b>Referto</b><span id="count"></span></div>
     <div id="preview" class="paper" spellcheck="false"></div>
     <p class="hint">Puoi anche correggere a mano il testo qui sopra prima di copiarlo.</p>
-    <label class="tog"><input type="checkbox" id="gap" checked> Riga vuota tra le sezioni</label>
+    <label class="tog"><input type="checkbox" id="gap"> Riga vuota tra un organo e l'altro</label>
     <div class="out-actions">
       <button id="copyBtn" class="btn primary big">⧉ Copia · Times New Roman 12</button>
       <button id="shareBtn" class="btn">↗ Condividi</button>
@@ -206,7 +250,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 /* =====================================================================
    MODELLO PREDEFINITO: ECO ADDOME
    Sintassi:
-   ## Titolo         -> nuova sezione
+   ## Titolo         -> nuova sezione (una frase esclude le altre)
+   ##+ Titolo        -> sezione in cui si possono scegliere più frasi insieme
+   ---               -> (riga da sola prima di una sezione) riga vuota nel referto
+   Sezioni con lo stesso nome prima del trattino ("Reni", "Reni – calcoli")
+   finiscono sulla stessa riga del referto.
    riga vuota        -> separa una frase dall'altra
    * all'inizio      -> frase di normalità (usata da "Tutto nella norma")
    [__]              -> campo misura da compilare
@@ -216,7 +264,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 const ECO_ADDOME = `## Quesito diagnostico
 Quesito diagnostico: [testo]
 
-## Confronto con precedenti
+##+ Confronto con precedenti
 Confronto con precedente indagine ecografica del [data].
 
 Confronto con precedente indagine ecografica eseguita in altra sede in data [data].
@@ -238,6 +286,7 @@ Esame limitato dalla presenza di diffuso meteorismo intestinale.
 
 Esame limitato dalla scarsa compliance respiratoria del paziente, dalla presenza di diffuso meteorismo intestinale e dal decubito supino obbligato.
 
+---
 ## Fegato
 *Fegato di dimensioni nei limiti di norma, a profili regolari con struttura parenchimale omogenea e normoriflettente; esente da tumefazioni focali sospette in senso patologico.
 
@@ -249,7 +298,7 @@ Fegato di aspetto dismorfico, profili retratti e struttura marcatamente disomoge
 
 Fegato esplorabile solo per via intercostale per “interpositio coli”, esso per quanto valutabile presenta profili regolari con struttura parenchimale omogenea esente da lesioni focali sospette in senso patologico.
 
-## Fegato – lesioni focali
+##+ Fegato – lesioni focali
 Formazione cistica epatica di [__] mm al [__]° segmento epatico. Reperto da riferire in prima ipotesi a cisti biliare semplice.
 
 Si osservano alcune formazioni cistiche, la maggiore di [__] mm al [__]° segmento epatico. Reperti da riferire in prima ipotesi a cisti biliari semplici.
@@ -331,7 +380,7 @@ Esiti di splenectomia.
 
 Milza mal valutabile per “interpositio coli”.
 
-## Milza – reperti
+##+ Milza – reperti
 All’interno del parenchima splenico, in sede {polare superiore|ilare|polare inferiore}, si osserva la presenza di formazione anecogena di circa [__] mm; reperto da riferire in prima ipotesi a cisti splenica.
 
 All’interno del parenchima splenico, in sede {polare superiore|ilare|polare inferiore}, si osserva la presenza di formazione iperecogena di circa [__] mm; reperto da riferire in prima ipotesi ad angioma splenico.
@@ -383,12 +432,12 @@ Da ambo i lati si riconosce la presenza di alcune formazioni litiasiche le maggi
 
 Voluminoso calcolo endopelvico nel bacinetto renale {destro|sinistro} (diametro di circa [__] mm).
 
-## Reni – pareti e corticale
+##+ Reni – pareti e corticale
 Si osserva ispessimento delle pareti calico-pieliche fino a circa [__] mm; tali reperti sono sospetti in senso infettivo/infiammatorio e sono meritevoli di correlazione con il dato laboratoristico.
 
 Presenza di alcune indentature corticali come in esiti nefritici.
 
-## Reni – cisti e lesioni
+##+ Reni – cisti e lesioni
 Cisti semplice di circa [__] mm {al terzo medio|in sede polare superiore|in sede polare inferiore} del rene {destro|sinistro}.
 
 Piccole cisti semplici bilaterali.
@@ -468,7 +517,7 @@ Vescica normodistesa, si osserva la presenza di formazione esofitica alla parete
 
 Vescica normodistesa, si osserva la presenza di due formazioni esofitiche iperecogene e dotate di vascolarizzazione allo studio color-doppler. Esse sono localizzate alla parete {laterale destra|laterale sinistra|posteriore|anteriore|del fondo} e in adiacenza al trigono vescicale e misurano rispettivamente circa [__] x [__] mm e circa [__] x [__] mm; per una migliore valutazione si consiglia approfondimento diagnostico con indagine di secondo livello e valutazione specialistica urologica.
 
-## Vescica – minzione
+##+ Vescica – minzione
 Il volume urinario preminzionale è di circa [__] cc.
 
 Dopo minzione si documenta pressoché completo svuotamento vescicale con residuo stimato di circa [__] cc.
@@ -509,7 +558,7 @@ Modesto versamento libero lungo le docce parieto-coliche e nello scavo pelvico.
 
 Presenza di discreta falda ascitica periepatica, perisplenica, in doccia parietocolica bilaterale, in scavo pelvico e tra le anse intestinali.
 
-## Urgenza – fossa iliaca / dolore
+##+ Urgenza – fossa iliaca / dolore
 All'esplorazione ecografica in fossa iliaca destra non sono identificabili, nei limiti della metodica e in relazione alla presenza di meteorismo intestinale, immagini sospette per appendice ciecale dilatata-infiammata. Tuttavia, al persistere del sospetto clinico-laboratoristico, si consiglia approfondimento con indagine TC con mdc.
 
 All'esplorazione ecografica in fossa iliaca destra si osserva un’immagine tubulare a fondo cieco avente calibro fino a [__] mm, compatibile con appendice ciecale dilatata; si associa iperecogenicità del tessuto adiposo circostante dotato di iperemia allo studio color-doppler.
@@ -526,7 +575,7 @@ Non dilatazione delle VB intra ed extraepatiche. Colecisti senza evidenza di isp
 
 Non ulteriori reperti ecografici addominali significativi.
 
-## Altro
+##+ Altro
 All'esplorazione ecografica in corrispondenza regione algica in anamnesi si riscontra la presenza di lieve diffuso ispessimento delle pareti piloriche (spessore massimo di circa [__] mm) nei limiti della metodica e in relazione alla presenza di meteorismo intestinale immagini sospette per mucosa gastrica ispessita e infiammata.
 
 In relazione alla sintomatologia può essere utile una RM del rachide lombo-sacrale per esclusione di eventuali protrusioni erniarie.
@@ -579,28 +628,87 @@ if (drafts._day !== todayISO()) {
 let P = [];
 
 const save = () => ls.set(LS, T);
+
+/* aggiornamento una tantum del modello Eco addome già salvato nel browser:
+   riga vuota prima di "Fegato" e sezioni a scelta multipla */
+if (!ls.get('rr_mig_v2', false)) {
+  const MULTI_DEF = ['Confronto con precedenti', 'Fegato – lesioni focali', 'Milza – reperti', 'Reni – pareti e corticale',
+    'Reni – cisti e lesioni', 'Vescica – minzione', 'Urgenza – fossa iliaca / dolore', 'Altro'];
+  T.forEach(t => {
+    if (t.id !== 'eco-addome') return;
+    const secs = parse(t.body);
+    if (!secs.some(s => s.brk)) { const f = secs.find(s => s.title === 'Fegato'); if (f) f.brk = true; }
+    secs.forEach(s => { if (MULTI_DEF.includes(s.title)) s.multi = true; });
+    t.body = serialize(secs);
+  });
+  ls.set('rr_mig_v2', true); save();
+}
 const cur = () => T.find(t => t.id === curId) || T[0];
 const D = () => drafts[curId] || (drafts[curId] = { sel: {}, val: {}, notes: '' });
 const persistDraft = () => ls.set(LSD, drafts);
 
 /* ---------- parsing ---------- */
 function parse(body) {
-  const sections = []; let cur = null, buf = [];
+  const sections = []; let cur = null, buf = [], pend = false;
   const flush = () => {
     const t = buf.join('\n').trim(); buf = [];
     if (!t) return;
-    if (!cur) { cur = { title: 'Generale', options: [] }; sections.push(cur); }
+    if (!cur) { cur = { title: 'Generale', multi: false, brk: pend, options: [] }; pend = false; sections.push(cur); }
     let star = false, text = t;
     if (text.startsWith('*')) { star = true; text = text.slice(1).trim(); }
     cur.options.push({ text, star });
   };
   for (const line of body.replace(/\r/g, '').split('\n')) {
-    if (/^\s*##/.test(line)) { flush(); cur = { title: line.replace(/^\s*##\s*/, '').trim() || 'Sezione', options: [] }; sections.push(cur); continue; }
+    const h = /^\s*##(\+?)(.*)$/.exec(line);
+    if (h) { flush(); cur = { title: h[2].trim() || 'Sezione', multi: !!h[1], brk: pend, options: [] }; pend = false; sections.push(cur); continue; }
+    if (/^\s*-{3,}\s*$/.test(line)) { flush(); pend = true; continue; }
     if (!line.trim()) { flush(); continue; }
     buf.push(line.trimEnd());
   }
   flush();
-  return sections.filter(s => s.options.length);
+  const out = []; let carry = false;
+  sections.forEach(s => {
+    if (!s.options.length) { carry = carry || s.brk; return; }
+    if (carry) s.brk = true;
+    carry = false; out.push(s);
+  });
+  return out;
+}
+
+/* sezioni -> testo del modello */
+function serialize(secs) {
+  const out = []; let carry = false;
+  secs.forEach(s => {
+    const opts = s.options
+      .map(o => ({ star: o.star, text: String(o.text).replace(/\r/g, '').replace(/\n\s*\n+/g, '\n').trim() }))
+      .filter(o => o.text);
+    if (!opts.length) { carry = carry || s.brk; return; }
+    out.push((s.brk || carry ? '---\n' : '') + '##' + (s.multi ? '+' : '') + ' ' + (String(s.title).trim() || 'Sezione') + '\n' +
+      opts.map(o => (o.star ? '*' : '') + o.text).join('\n\n'));
+    carry = false;
+  });
+  return out.join('\n\n') + '\n';
+}
+
+/* "Reni – calcoli" -> "reni": stesso organo = stessa riga nel referto */
+const organ = t => t.split(/\s+[–—-]\s+/)[0].trim().toLowerCase();
+
+/* riporta selezioni e valori sulle frasi rimaste uguali dopo una modifica del modello */
+function remapDraft(id, oldBody, newBody) {
+  const dr = drafts[id]; if (!dr) return;
+  const pool = new Map();
+  parse(oldBody).forEach((s, si) => s.options.forEach((o, oi) => {
+    const a = pool.get(o.text) || []; a.push(si + '.' + oi); pool.set(o.text, a);
+  }));
+  const sel = {}, val = {};
+  parse(newBody).forEach((s, si) => s.options.forEach((o, oi) => {
+    const a = pool.get(o.text); if (!a || !a.length) return;
+    const ok = a.shift(), nk = si + '.' + oi;
+    if (dr.sel[ok]) sel[nk] = true;
+    for (const k in dr.val) if (k.startsWith(ok + '.')) val[nk + k.slice(ok.length)] = dr.val[k];
+  }));
+  dr.sel = sel; dr.val = val;
+  persistDraft();
 }
 
 /* testo incollato "grezzo" (come da Word) -> modello */
@@ -661,7 +769,7 @@ function renderSections() {
   const d = D();
   let h = '';
   P.forEach((s, si) => {
-    h += `<section class="sec" id="sec${si}"><header><h3>${esc(s.title)}</h3><span class="cnt"></span><button class="clr" data-si="${si}">Azzera</button></header><div class="opts">`;
+    h += `<section class="sec" id="sec${si}"><header><h3>${esc(s.title)}</h3><span class="cnt"></span><button class="mode${s.multi ? ' multi' : ''}" data-si="${si}" title="Tocca per cambiare: una sola frase oppure più frasi insieme">${s.multi ? '+ più frasi' : '1 frase'}</button><button class="clr" data-si="${si}">Azzera</button></header><div class="opts">`;
     s.options.forEach((o, oi) => {
       const k = si + '.' + oi;
       h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}" tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}</div></div>`;
@@ -689,27 +797,33 @@ function fill(text, k) {
 }
 
 function update() {
-  const d = D(); const groups = []; let empty = 0, n = 0;
+  const d = D(); const groups = []; let empty = 0, n = 0, pend = false;
   P.forEach((s, si) => {
-    const lines = []; let c = 0;
+    if (s.brk) pend = true;
+    const parts = []; let c = 0;
     s.options.forEach((o, oi) => {
       const k = si + '.' + oi;
       if (!d.sel[k]) return;
       const f = fill(o.text, k); empty += f.empty; c++; n++;
-      lines.push(...f.plain.split('\n'));
+      parts.push(f.plain);
     });
     const sec = document.getElementById('sec' + si);
     if (sec) sec.querySelector('.cnt').textContent = c ? c + (c > 1 ? ' scelte' : ' scelta') : '';
     const j = $(`#jump button[data-si="${si}"]`);
     if (j) j.classList.toggle('has', c > 0);
-    if (lines.length) groups.push(lines);
+    if (!parts.length) return;
+    // stesso organo (es. tutte le sezioni "Reni …") = stessa riga
+    const key = organ(s.title), last = groups[groups.length - 1];
+    if (last && !pend && last.key === key) last.parts.push(...parts);
+    else groups.push({ key, brk: pend && groups.length > 0, parts });
+    pend = false;
   });
-  if (d.notes.trim()) groups.push(d.notes.trim().split('\n'));
+  if (d.notes.trim()) groups.push({ key: '', brk: false, parts: [d.notes.trim()] });
   const gap = $('#gap').checked;
   let html = '';
   groups.forEach((g, gi) => {
-    if (gi && gap) html += '<div><br></div>';
-    g.forEach(l => html += `<div>${esc(l).replace(/\u0000/g, '<mark>___</mark>') || '<br>'}</div>`);
+    if (gi && (gap || g.brk)) html += '<div><br></div>';
+    g.parts.join(' ').split('\n').forEach(l => html += `<div>${esc(l).replace(/\u0000/g, '<mark>___</mark>') || '<br>'}</div>`);
   });
   const pv = $('#preview');
   if (html) { pv.innerHTML = html; pv.contentEditable = 'true'; }
@@ -726,8 +840,24 @@ function setOpt(el, on) {
   el.classList.toggle('on', on);
   el.setAttribute('aria-checked', on);
 }
+/* seleziona una frase: nelle sezioni "1 frase" toglie le altre */
+function turnOn(el) {
+  const si = el.dataset.k.split('.')[0];
+  if (P[si] && !P[si].multi) $$(`#sec${si} .opt.on`).forEach(x => { if (x !== el) setOpt(x, false); });
+  setOpt(el, true);
+}
+function toggleMulti(si) {
+  const t = cur(), secs = parse(t.body), s = secs[si];
+  if (!s) return;
+  s.multi = !s.multi;
+  t.body = serialize(secs); save();
+  const sc = $('#main').scrollTop; renderSections(); $('#main').scrollTop = sc;
+  toast(s.multi ? `“${s.title}”: puoi scegliere più frasi insieme` : `“${s.title}”: ogni frase esclude le altre`);
+}
 
 $('#sections').addEventListener('click', e => {
+  const md = e.target.closest('.mode');
+  if (md) { toggleMulti(Number(md.dataset.si)); return; }
   const clr = e.target.closest('.clr');
   if (clr) {
     $$(`#sec${clr.dataset.si} .opt.on`).forEach(o => setOpt(o, false));
@@ -745,7 +875,8 @@ $('#sections').addEventListener('click', e => {
   if (e.target.closest('input,select,textarea')) return;
   const o = e.target.closest('.opt'); if (!o) return;
   const on = !o.classList.contains('on');
-  setOpt(o, on); update();
+  if (on) turnOn(o); else setOpt(o, false);
+  update();
   if (on) {
     const firstEmpty = [...o.querySelectorAll('input')].find(i => !i.value);
     if (firstEmpty) firstEmpty.focus();
@@ -767,7 +898,7 @@ function onField(e) {
   if (!t.dataset.key) return;
   D().val[t.dataset.key] = t.value;
   const o = t.closest('.opt');
-  if (o && !o.classList.contains('on') && (t.tagName === 'SELECT' || t.value)) setOpt(o, true);
+  if (o && !o.classList.contains('on') && (t.tagName === 'SELECT' || t.value)) turnOn(o);
   update();
 }
 $('#sections').addEventListener('input', onField);
@@ -785,7 +916,8 @@ function applySearch() {
 }
 $('#q').addEventListener('input', applySearch);
 
-$('#gap').addEventListener('change', update);
+$('#gap').checked = ls.get('rr_gap_v1', false);
+$('#gap').addEventListener('change', () => { ls.set('rr_gap_v1', $('#gap').checked); update(); });
 
 $('#normalBtn').onclick = () => {
   const d = D(); let c = 0;
@@ -882,10 +1014,15 @@ const HELP = `<div class="help">
 <code>* all'inizio</code><span>frase di normalità (usata da “Tutto nella norma”)</span>
 <code>[__]</code><span>campo misura da compilare · <code>[data]</code> <code>[testo]</code> campi con suggerimento</span>
 <code>{destro|sinistro}</code><span>rotella di scelta tra più opzioni</span>
+<code>##+ Titolo</code><span>sezione dove si possono scegliere più frasi insieme (con <code>##</code> una frase esclude le altre)</span>
+<code>---</code><span>riga da sola prima di una sezione: lascia una riga vuota nel referto</span>
+<code>Reni – calcoli</code><span>sezioni con lo stesso nome prima del trattino finiscono sulla stessa riga</span>
 </div>`;
 
-function openDlg(html, onClose) {
+function openDlg(html, onClose, cls) {
   const d = $('#dlg'); d.innerHTML = html;
+  d.className = cls || '';
+  d.oncancel = null;
   d.onclose = () => onClose && onClose(d.returnValue, d);
   d.returnValue = '';
   d.showModal();
@@ -914,11 +1051,17 @@ $('#addTpl').onclick = () => {
 function openEdit() {
   closeSide();
   const t = cur(); const isDef = DEFAULTS.find(x => x.id === t.id);
-  openDlg(`<form method="dialog" class="dlgf">
-    <h2>Modifica modello</h2>
-    ${HELP}
+  let mode = 'vis', lastTa = null, drag = null, raf = 0, px = 0, py = 0;
+  const d = openDlg(`<form method="dialog" class="dlgf">
+    <div class="ed-top"><h2>Modifica modello</h2>
+      <div class="seg"><button type="button" data-mode="vis" class="on">Visuale</button><button type="button" data-mode="txt">Testo</button></div>
+    </div>
     <label>Nome<input id="eName" required value="${esc(t.name)}"></label>
-    <label>Testo del modello<textarea id="eBody" required>${esc(t.body)}</textarea></label>
+    <div class="ed-tools"><span>Trascina il pallino per spostare una frase · tocca il testo per modificarlo · inserisci nel punto del cursore:</span>
+      <button type="button" data-ins="[__]">misura [__]</button><button type="button" data-ins="[data]">data</button><button type="button" data-ins="[testo]">testo</button><button type="button" data-ins="{destro|sinistro}">scelta {a|b}</button>
+    </div>
+    <div id="edVis"></div>
+    <div id="edTxt" hidden>${HELP}<textarea id="eBody" spellcheck="false"></textarea></div>
     <div class="row">
       <button value="del" formnovalidate class="btn danger left">Elimina</button>
       ${isDef ? '<button value="restore" formnovalidate class="btn ghost">Ripristina originale</button>' : ''}
@@ -926,20 +1069,122 @@ function openEdit() {
       <button value="ok" class="btn primary">Salva</button>
     </div>
   </form>`, (rv, d) => {
+    cancelAnimationFrame(raf);
     if (rv === 'ok') {
+      const body = mode === 'txt' ? eBody.value : serialize(collect());
+      if (!parse(body).length) { toast('Modello vuoto: modifiche non salvate'); return; }
+      remapDraft(t.id, t.body, body);
       t.name = d.querySelector('#eName').value.trim() || t.name;
-      t.body = d.querySelector('#eBody').value;
-      delete drafts[t.id]; save(); renderAll(); toast('Modello salvato');
+      t.body = body;
+      save(); renderAll(); toast('Modello salvato');
     } else if (rv === 'restore') {
       if (!confirm('Ripristinare il modello originale? Le tue modifiche a questo modello andranno perse.')) return;
-      t.name = isDef.name; t.body = isDef.body; delete drafts[t.id]; save(); renderAll(); toast('Modello ripristinato');
+      remapDraft(t.id, t.body, isDef.body);
+      t.name = isDef.name; t.body = isDef.body; save(); renderAll(); toast('Modello ripristinato');
     } else if (rv === 'del') {
       if (!confirm(`Eliminare “${t.name}”?`)) return;
       T = T.filter(x => x !== t);
       if (!T.length) T = DEFAULTS.map(x => ({...x}));
       curId = T[0].id; ls.set(LSC, curId); save(); renderAll(); toast('Modello eliminato');
     }
+  }, 'big');
+
+  const vis = d.querySelector('#edVis'), txtBox = d.querySelector('#edTxt'), eBody = d.querySelector('#eBody');
+  eBody.value = t.body;
+  const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+  const optH = o => `<div class="eopt${o.star ? ' star' : ''}"><span class="grip" title="Trascina per spostare">⠿</span><textarea rows="1" spellcheck="false">${esc(o.text)}</textarea><button type="button" class="estar" title="Frase di normalità (usata da “Tutto nella norma”)">norma</button><button type="button" class="ex" title="Elimina frase">✕</button></div>`;
+  const secH = s => `<div class="esec"><div class="esec-h"><input class="etitle" value="${esc(s.title)}" placeholder="Nome sezione"><button type="button" class="ebtn eup" title="Sposta sezione su">↑</button><button type="button" class="ebtn edn" title="Sposta sezione giù">↓</button><button type="button" class="ebtn edel" title="Elimina sezione">🗑</button></div><div class="esec-o"><label><input type="checkbox" class="emulti"${s.multi ? ' checked' : ''}> più frasi insieme</label><label><input type="checkbox" class="ebrk"${s.brk ? ' checked' : ''}> riga vuota prima, nel referto</label></div><div class="elist">${s.options.map(optH).join('')}</div><button type="button" class="eadd">+ Aggiungi frase</button></div>`;
+  const renderVis = secs => {
+    vis.innerHTML = secs.map(secH).join('') + '<button type="button" class="eadd eaddsec">+ Aggiungi sezione</button>';
+    vis.querySelectorAll('textarea').forEach(grow);
+  };
+  const collect = () => [...vis.querySelectorAll('.esec')].map(sec => ({
+    title: sec.querySelector('.etitle').value.trim() || 'Sezione',
+    multi: sec.querySelector('.emulti').checked,
+    brk: sec.querySelector('.ebrk').checked,
+    options: [...sec.querySelectorAll('.eopt')].map(o => ({ text: o.querySelector('textarea').value, star: o.classList.contains('star') }))
+  }));
+  renderVis(parse(t.body));
+
+  // Invio nei campi a riga singola non deve chiudere il riquadro
+  d.querySelector('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+  d.oncancel = e => { if (!confirm('Chiudere senza salvare le modifiche?')) e.preventDefault(); };
+
+  d.querySelector('.seg').onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.mode === mode) return;
+    const goTxt = b.dataset.mode === 'txt';
+    if (goTxt) eBody.value = serialize(collect());
+    mode = b.dataset.mode; lastTa = null;
+    d.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
+    vis.hidden = goTxt; txtBox.hidden = !goTxt;
+    if (!goTxt) renderVis(parse(eBody.value));
+  };
+
+  d.querySelector('form').addEventListener('focusin', e => { if (e.target.tagName === 'TEXTAREA') lastTa = e.target; });
+  d.querySelector('.ed-tools').addEventListener('click', e => {
+    const b = e.target.closest('[data-ins]'); if (!b) return;
+    if (!lastTa || !d.contains(lastTa)) return toast('Tocca prima il punto della frase dove inserire');
+    const s = lastTa.selectionStart, en = lastTa.selectionEnd;
+    lastTa.setRangeText(b.dataset.ins, s, en, 'end');
+    lastTa.focus();
+    if (lastTa.closest('.eopt')) grow(lastTa);
   });
+
+  vis.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') grow(e.target); });
+  vis.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const sec = b.closest('.esec'), op = b.closest('.eopt');
+    if (b.classList.contains('estar')) op.classList.toggle('star');
+    else if (b.classList.contains('ex')) op.remove();
+    else if (b.classList.contains('eaddsec')) {
+      b.insertAdjacentHTML('beforebegin', secH({ title: '', multi: false, brk: false, options: [{ text: '', star: false }] }));
+      const ns = b.previousElementSibling; ns.scrollIntoView({ behavior: 'smooth', block: 'center' }); ns.querySelector('.etitle').focus();
+    } else if (b.classList.contains('eadd')) {
+      sec.querySelector('.elist').insertAdjacentHTML('beforeend', optH({ text: '', star: false }));
+      const ta = sec.querySelector('.elist').lastElementChild.querySelector('textarea'); grow(ta); ta.focus();
+    } else if (b.classList.contains('eup')) { const p = sec.previousElementSibling; if (p) { sec.after(p); sec.scrollIntoView({ block: 'nearest' }); } }
+    else if (b.classList.contains('edn')) { const n = sec.nextElementSibling; if (n && n.classList.contains('esec')) { n.after(sec); sec.scrollIntoView({ block: 'nearest' }); } }
+    else if (b.classList.contains('edel')) {
+      const name = sec.querySelector('.etitle').value.trim() || 'questa sezione';
+      if (sec.querySelector('.eopt') && !confirm(`Eliminare “${name}” e tutte le sue frasi?`)) return;
+      sec.remove();
+    }
+  });
+
+  /* trascinamento dei pallini (mouse e touch) */
+  const moveTo = (x, y) => {
+    const el = document.elementFromPoint(x, y); if (!el || !vis.contains(el)) return;
+    const over = el.closest('.eopt');
+    if (over && over !== drag) {
+      const r = over.getBoundingClientRect(), before = y < r.top + r.height / 2;
+      if (before ? over.previousElementSibling !== drag : over.nextElementSibling !== drag)
+        over.parentNode.insertBefore(drag, before ? over : over.nextSibling);
+    } else if (!over) {
+      const sec = el.closest('.esec'); if (!sec) return;
+      const list = sec.querySelector('.elist'); if (list.contains(drag)) return;
+      if (y < list.getBoundingClientRect().top + 12) list.prepend(drag); else list.append(drag);
+    }
+  };
+  const endDrag = () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; cancelAnimationFrame(raf); };
+  vis.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip'); if (!g) return;
+    e.preventDefault();
+    if (document.activeElement) document.activeElement.blur();
+    drag = g.closest('.eopt'); drag.classList.add('dragging');
+    try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    px = e.clientX; py = e.clientY;
+    const tick = () => {
+      if (!drag) return;
+      const r = vis.getBoundingClientRect();
+      if (py < r.top + 50) vis.scrollTop -= 14; else if (py > r.bottom - 50) vis.scrollTop += 14;
+      moveTo(px, py);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  });
+  vis.addEventListener('pointermove', e => { if (drag) { px = e.clientX; py = e.clientY; } });
+  vis.addEventListener('pointerup', endDrag);
+  vis.addEventListener('pointercancel', endDrag);
 }
 $('#editTpl').onclick = openEdit;
 
