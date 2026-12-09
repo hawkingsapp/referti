@@ -107,6 +107,14 @@ main{padding:0 22px 40px}
 .eadd{margin:0 10px 10px;border:1.5px dashed #cbd5e1;background:transparent;border-radius:10px;padding:7px;color:var(--acc);font-weight:600;width:calc(100% - 20px)}
 .eadd:hover{border-color:var(--acc2);background:var(--accbg)}
 .eaddsec{margin:0;width:100%;background:#fff;flex:none}
+.vlist{flex:1;min-height:0;overflow:auto;background:var(--bg);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.vitem{background:#fff;border-radius:11px;box-shadow:var(--sh);padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none}
+.vitem .vt{flex:1;min-width:200px}
+.vitem .vt b{display:block;font-size:14.5px}
+.vitem .vt small{color:var(--muted);font-size:12.5px}
+.vitem .btn{padding:6px 11px;font-size:13.5px}
+.vitem textarea{flex-basis:100%;min-height:260px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafafa}
+.vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none}
 .opts{display:flex;flex-direction:column;gap:6px;padding:10px}
 .opt{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid transparent;border-radius:11px;cursor:pointer;transition:background .12s,border-color .12s;outline:none;position:relative}
 .opt:hover{background:#f8fafc}
@@ -215,6 +223,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <div class="side-tools">
       <button id="editTpl" class="btn ghost full">✎ Modifica modello attuale</button>
       <button id="syncBtn" class="btn ghost full">☁ Sincronizzazione</button>
+      <button id="verBtn" class="btn ghost full" hidden>🕘 Versioni modelli</button>
       <button id="exportBtn" class="btn ghost full">⬇ Esporta backup modelli</button>
       <button id="importBtn" class="btn ghost full">⬆ Importa backup</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -1387,6 +1396,7 @@ async function setAdminCode(code) {
 let syncState = 'off', syncErr = '', syncT = 0, syncGen = 0;
 function setSync(st, err) {
   syncState = st; syncErr = err ? String(err.message || err) : '';
+  $('#verBtn').hidden = !isAdmin();
   $('#syncBtn').textContent = { off: '☁ Sincronizzazione', busy: '☁ Sincronizzo…', ok: '☁ Sincronizzato ✓', err: '☁ Sincronizzazione ⚠' }[st];
 }
 function syncErrMsg() {
@@ -1455,7 +1465,7 @@ async function adminLink() {
       setSync(syncCode() ? 'ok' : 'off');
       return toast(`${em} non è tra gli admin. Puoi collegarti con il codice.`);
     }
-    adminOk = true;
+    adminOk = true; setSync('busy');
     if (code) {
       if (code !== syncCode()) {
         ls.set(LSK, code); ls.set(LSTS, 0);
@@ -1552,6 +1562,94 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', pullNow);
 if (syncConfigured() && ls.get(LSG, false)) loadAuth().catch(e => setSync('err', e));
 syncReady = true;
+
+/* ---------- versioni dei modelli (solo admin) ---------- */
+const fmtTs = ts => new Date(ts).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+async function saveVersion(note) {
+  const r = await fsReq('versioni', { method: 'POST', body: JSON.stringify({ fields: {
+    data: { stringValue: JSON.stringify(T) }, ts: { integerValue: String(Date.now()) },
+    by: { stringValue: (user && user.email) || '' }, note: { stringValue: note || '' } } }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+async function listVersions() {
+  const r = await fsReq('versioni', {}, '&pageSize=200&orderBy=ts%20desc');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return ((await r.json()).documents || []).map(x => ({
+    id: x.name.split('/').pop(), data: JSON.parse(x.fields.data.stringValue), ts: Number(x.fields.ts.integerValue),
+    by: x.fields.by ? x.fields.by.stringValue : '', note: x.fields.note ? x.fields.note.stringValue : ''
+  }));
+}
+function restoreOne(m) {
+  const t = T.find(x => x.id === m.id);
+  if (t) { remapDraft(t.id, t.body, m.body); t.name = m.name; t.body = m.body; }
+  else T.push({ id: m.id, name: m.name, body: m.body });
+}
+
+$('#verBtn').onclick = () => {
+  closeSide();
+  if (!isAdmin()) return toast('Solo gli admin possono vedere le versioni');
+  const d = openDlg(`<form method="dialog" class="dlgf">
+    <h2>Versioni dei modelli</h2>
+    <p class="muted">Salva una copia dei modelli di adesso: potrai riaprirla quando vuoi, rileggere una frase o ripristinarla.</p>
+    <div class="vhead"><input id="vNote" placeholder="Nota facoltativa (es. prima di cambiare le frasi del fegato)" style="flex:1;min-width:200px"><button type="button" id="vSave" class="btn primary">💾 Salva versione attuale</button></div>
+    <div id="vList" class="vlist"><p class="muted">Carico le versioni…</p></div>
+    <div class="row"><button value="cancel" class="btn ghost">Chiudi</button></div>
+  </form>`, null, 'big');
+  const box = d.querySelector('#vList');
+  let vers = [];
+  const showList = async () => {
+    box.innerHTML = '<p class="muted">Carico le versioni…</p>';
+    try { vers = await listVersions(); } catch (e) { box.innerHTML = `<p class="muted" style="color:var(--danger)">Impossibile caricare le versioni (${esc(e.message)}). Controlla le regole di Firestore.</p>`; return; }
+    box.innerHTML = vers.length ? vers.map((v, i) => `<div class="vitem"><div class="vt"><b>${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><small>${esc(v.by || '')} · ${v.data.length} modell${v.data.length === 1 ? 'o' : 'i'}</small></div><button type="button" class="btn" data-open="${i}">Apri</button><button type="button" class="btn danger" data-del="${i}" title="Elimina versione">✕</button></div>`).join('')
+      : '<p class="muted">Nessuna versione salvata. Premi “Salva versione attuale” per crearne una.</p>';
+  };
+  const showVersion = v => {
+    box.innerHTML = `<div class="vhead"><button type="button" class="btn" data-back>‹ Tutte le versioni</button><b style="flex:1">${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><button type="button" class="btn primary" data-all>Ripristina tutti i modelli</button></div>` +
+      v.data.map((m, j) => `<div class="vitem"><div class="vt"><b>${esc(m.name)}</b><small>${parse(m.body).length} sezioni${T.some(t => t.id === m.id) ? '' : ' · non più presente'}</small></div><button type="button" class="btn" data-see="${j}">Vedi testo</button><button type="button" class="btn" data-copy="${j}">Aggiungi come copia</button><button type="button" class="btn primary" data-one="${j}">Ripristina</button></div>`).join('');
+    box.scrollTop = 0;
+    box.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-back')) { box.onclick = listClick; return showList(); }
+      const safety = async () => { try { await saveVersion('Automatica: prima del ripristino'); } catch (_) {} };
+      if (b.hasAttribute('data-all')) {
+        if (!confirm('Sostituire TUTTI i modelli attuali con quelli di questa versione?\nPrima viene salvata in automatico una versione di quelli attuali.')) return;
+        await safety(); v.data.forEach(restoreOne); T = T.filter(t => v.data.some(m => m.id === t.id));
+        save(); renderAll(); d.close(); return toast('Modelli ripristinati');
+      }
+      const m = v.data[b.dataset.see ?? b.dataset.copy ?? b.dataset.one]; if (!m) return;
+      if (b.dataset.see !== undefined) {
+        const it = b.closest('.vitem'), ta = it.querySelector('textarea');
+        if (ta) { ta.remove(); b.textContent = 'Vedi testo'; }
+        else { it.insertAdjacentHTML('beforeend', `<textarea readonly>${esc(m.body)}</textarea>`); b.textContent = 'Nascondi testo'; }
+      } else if (b.dataset.copy !== undefined) {
+        T.push({ id: 't' + Date.now(), name: `${m.name} (${fmtTs(v.ts)})`, body: m.body });
+        save(); renderList(); toast('Aggiunta come nuovo modello nella lista a sinistra');
+      } else {
+        if (!confirm(`Sostituire il modello “${m.name}” attuale con questa versione?\nPrima viene salvata in automatico una versione di quelli attuali.`)) return;
+        await safety(); restoreOne(m); save(); renderAll(); toast(`“${m.name}” ripristinato`);
+      }
+    };
+  };
+  const listClick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.open !== undefined) return showVersion(vers[b.dataset.open]);
+    if (b.dataset.del !== undefined) {
+      const v = vers[b.dataset.del];
+      if (!confirm(`Eliminare la versione del ${fmtTs(v.ts)}?`)) return;
+      const r = await fsReq('versioni/' + v.id, { method: 'DELETE' });
+      if (!r.ok) return toast('Errore ' + r.status);
+      showList();
+    }
+  };
+  box.onclick = listClick;
+  d.querySelector('#vSave').onclick = async () => {
+    const b = d.querySelector('#vSave'); b.disabled = true;
+    try { await saveVersion(d.querySelector('#vNote').value.trim()); d.querySelector('#vNote').value = ''; toast('Versione salvata'); await showList(); }
+    catch (e) { toast('Errore nel salvataggio: ' + e.message); }
+    b.disabled = false;
+  };
+  showList();
+};
 
 function renderAll() { renderList(); renderSections(); }
 renderAll();
