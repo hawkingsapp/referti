@@ -214,6 +214,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <button id="addTpl" class="btn primary full">+ Nuovo referto da testo</button>
     <div class="side-tools">
       <button id="editTpl" class="btn ghost full">✎ Modifica modello attuale</button>
+      <button id="syncBtn" class="btn ghost full">☁ Sincronizzazione</button>
       <button id="exportBtn" class="btn ghost full">⬇ Esporta backup modelli</button>
       <button id="importBtn" class="btn ghost full">⬆ Importa backup</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -587,6 +588,19 @@ const DEFAULTS = [
   { id: 'eco-addome', name: 'Eco addome', body: ECO_ADDOME }
 ];
 
+/* =====================================================================
+   SINCRONIZZAZIONE MODELLI SU FIRESTORE
+   Incolla qui i valori del firebaseConfig del progetto
+   (Impostazioni progetto -> Le tue app -> App web).
+   Lasciali vuoti per usare l'app solo in locale come prima.
+   Si sincronizzano SOLO i modelli, mai le compilazioni dei referti.
+   ===================================================================== */
+const FIREBASE = {
+  apiKey: 'AIzaSyBfZzlJyxnUDgkzAD7uWpjLaRwOfFWtxFY',
+  authDomain: 'referti-f7238.firebaseapp.com',
+  projectId: 'referti-f7238'
+};
+
 /* ===================== APP ===================== */
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -627,7 +641,7 @@ if (drafts._day !== todayISO()) {
 }
 let P = [];
 
-const save = () => ls.set(LS, T);
+const save = () => { ls.set(LS, T); scheduleSync(); };
 
 /* aggiornamento una tantum del modello Eco addome già salvato nel browser:
    riga vuota prima di "Fegato" e sezioni a scelta multipla */
@@ -712,22 +726,83 @@ function remapDraft(id, oldBody, newBody) {
 }
 
 /* testo incollato "grezzo" (come da Word) -> modello */
+/* riconoscimento automatico dell'organo di una frase */
+const ORGANI = [
+  ['Quesito diagnostico', /^\s*quesito/i],
+  ['Confronto con precedenti', /precedent[ei]\s+(indagin|esam|ecograf)|confronto con|si prende visione|non disponibili precedenti/i],
+  ["Limiti dell'esame", /esame limitato|limitato dal|scarsa compliance/i],
+  ['Vie biliari', /vie biliari|via biliare|coledoco|\bvb\b|colecistectomia|aerobilia/i],
+  ['Colecisti', /colecist|fango biliare|sludge/i],
+  ['Fegato', /fegato|epatic|steatosi/i],
+  ['Pancreas', /pancrea|wirsung|ipmn/i],
+  ['Milza', /milza|splen/i],
+  ['Reni', /\breni\b|\brene\b|renal|idronefrosi|calico|pielic|caliceal|nefr|angiomiolipoma/i],
+  ['Aorta e retroperitoneo', /aort|retroperiton|linfocele/i],
+  ['Vescica', /vescic|minzion|cistectomia/i],
+  ['Prostata', /prostat|turp/i],
+  ['Pelvi', /uter|annessi|ovai|ovaric|douglas|scavo pelvico|cervice|isterectomia/i],
+  ['Versamento addominale', /versamento|ascit|falda fluida|imbibizione/i],
+  ['Appendice', /appendic|fossa iliaca/i],
+  ['Tiroide', /tiroid|istmo/i],
+  ['Mammella', /mammell|mammari|capezzol/i],
+  ['Testicoli', /testicol|scrot|epididim/i],
+  ['Linfonodi', /linfonod/i],
+  ['Stomaco', /pilor|gastric|stomac/i]
+];
+const INTRO = ['Quesito diagnostico', 'Confronto con precedenti', "Limiti dell'esame"];
+function organOf(t) {
+  let best = null, bi = Infinity;
+  for (const [name, re] of ORGANI) { const m = re.exec(t); if (m && m.index < bi) { bi = m.index; best = name; } }
+  return best;
+}
+const isNormal = t => !/\[|\{/.test(t) &&
+  /nei limiti di norma|nella norma|normodistes|non evidenti|non grossolane|non idronefrosi|non falde|non tumefazioni|non dilatat/i.test(t) &&
+  !/ispessit|dilatazion|ectasi|esiti|ateromasia|calcolo\b|presenza di/i.test(t);
+
+/* testo incollato "grezzo" (come da Word) -> modello */
 function convertRaw(raw) {
   const isSep = l => /^\s*[-—–_=·.]{5,}\s*$/.test(l);
   const groups = [[]];
-  for (const l of raw.replace(/\r/g, '').split('\n')) {
+  for (let l of raw.replace(/\r/g, '').split('\n')) {
     if (isSep(l)) { groups.push([]); continue; }
+    l = l.replace(/^(\s*quesito diagnostico\s*:?)\s*$/i, 'Quesito diagnostico: [testo]')
+      .replace(/_+\s*\/\s*_+\s*\/\s*_+|\.{2,}\s*\/\s*\.{2,}\s*\/\s*\.{2,}/g, '[data]')
+      .replace(/\b(destr[oaie]|sinistr[oaie]|dx|sx)\s*\/\s*(destr[oaie]|sinistr[oaie]|dx|sx)\b/gi, '{$1|$2}');
+    if (/precedent|indagin|esame|visione/i.test(l)) {
+      l = l.replace(/\b(del|in data|il)\s*\/{2,}/gi, '$1 [data]');
+      while (/\[data\](\s*(,|e)\s*)\/{2,}/.test(l)) l = l.replace(/\[data\](\s*(?:,|e)\s*)\/{2,}/, '[data]$1[data]');
+    }
     groups[groups.length - 1].push(
       l.replace(/\/{2,}/g, '[__]')
        .replace(/(\s)\/(\s*)(mm|cc|cm)\b/g, '$1[__] $3')
        .replace(/\s+$/, '')
     );
   }
-  let n = 0;
-  return groups.filter(g => g.some(l => l.trim())).map(g => {
-    n++;
-    const first = g.find(l => l.trim()).trim().replace(/[^\p{L}\s']/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
-    return `## ${n}. ${first || 'Sezione'}\n` + g.join('\n').trim();
+  // ogni gruppo -> elenco di frasi (separate da righe vuote)
+  let blocks = groups.map(g => g.join('\n').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)).filter(b => b.length);
+  // nessuna riga di trattini: raggruppa le frasi consecutive dello stesso organo
+  if (blocks.length === 1) {
+    const out = []; let prev = null;
+    blocks[0].forEach(f => {
+      const o = organOf(f) || prev;
+      const last = out[out.length - 1];
+      if (last && last.o === o) last.f.push(f); else out.push({ o, f: [f] });
+      prev = o;
+    });
+    blocks = out.map(x => x.f);
+  }
+  const used = {}; let introSeen = false, brkDone = false;
+  return blocks.map(b => {
+    const org = b.map(organOf).find(Boolean) || null;
+    let title = org || b[0].replace(/[^\p{L}\s']/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 3).join(' ') || 'Sezione';
+    used[title] = (used[title] || 0) + 1;
+    if (used[title] > 1) title += ' – ' + used[title];
+    const intro = INTRO.includes(org);
+    let brk = '';
+    if (intro) introSeen = true; else if (introSeen && !brkDone) { brk = '---\n'; brkDone = true; }
+    const star = intro || !org ? -1 : b.findIndex(isNormal);
+    const multi = org === 'Confronto con precedenti' ? '+' : '';
+    return `${brk}##${multi} ${title}\n` + b.map((f, k) => (k === star ? '*' : '') + f).join('\n\n');
   }).join('\n\n');
 }
 
@@ -1033,7 +1108,7 @@ $('#addTpl').onclick = () => {
   closeSide();
   openDlg(`<form method="dialog" class="dlgf">
     <h2>Nuovo referto</h2>
-    <p class="muted">Incolla il testo del modello così come lo hai su Word. Le righe di trattini o underscore diventano sezioni, le righe vuote separano le frasi e i “//” diventano campi da compilare. Dopo potrai rinominare le sezioni e aggiungere le rotelle da “Modifica modello”.</p>
+    <p class="muted">Incolla il testo del modello così come lo hai su Word. Le righe vuote separano le frasi, le righe di trattini o underscore separano le sezioni (se non ci sono, le frasi vengono raggruppate per organo). Le sezioni prendono il nome dell'organo, i “//” diventano campi da compilare, le date dei precedenti diventano calendari, “destro/sinistro” diventa una rotella e la prima frase normale di ogni organo viene segnata come “norma”. Dopo controlla tutto da “Modifica”.</p>
     <label>Nome<input id="nName" required placeholder="es. Eco tiroide"></label>
     <label>Testo del referto<textarea id="nBody" required placeholder="Incolla qui…"></textarea></label>
     <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="ok" class="btn primary">Crea referto</button></div>
@@ -1044,7 +1119,7 @@ $('#addTpl').onclick = () => {
     const t = { id: 't' + Date.now(), name, body };
     T.push(t); save(); curId = t.id; ls.set(LSC, curId);
     renderAll();
-    toast(`“${name}” creato con ${parse(body).length} sezioni`, 'Modifica', openEdit);
+    toast(`“${name}” creato con ${parse(body).length} sezioni: controllalo da Modifica`, 'Modifica', openEdit);
   });
 };
 
@@ -1229,8 +1304,257 @@ function toast(msg, label, fn) {
   clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), label ? 5000 : 2600);
 }
 
+/* ---------- sincronizzazione Firestore ----------
+   - gli admin (elenco email nel documento Firestore config/admin) accedono
+     con Google: creano il codice e possono cambiarlo quando vogliono
+   - gli altri dispositivi inseriscono solo il codice (10 caratteri), una volta sola */
+const LSK = 'rr_sync_code_v2', LSTS = 'rr_sync_ts_v2', LSDIRTY = 'rr_sync_dirty_v2', LSG = 'rr_google_v1';
+const CODE_LEN = 10;
+const syncConfigured = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
+const syncCode = () => { const c = ls.get(LSK, ''); return typeof c === 'string' && c.length === CODE_LEN ? c : ''; };
+const syncOn = () => syncConfigured() && !!syncCode();
+const cleanCode = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtCode = c => c.slice(0, 5) + '-' + c.slice(5);
+function newCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint8Array(CODE_LEN);
+  crypto.getRandomValues(b);
+  return [...b].map(x => A[x % 32]).join('');
+}
+
+/* accesso Google (SDK Firebase caricato solo se serve) */
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fbAuth = null, fbA = null, user = null, adminOk = false;
+const isAdmin = () => !!user && adminOk;
+async function loadAuth() {
+  if (fbAuth) return fbAuth;
+  const [{ initializeApp }, A] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js')]);
+  fbA = A;
+  const app = initializeApp({ apiKey: FIREBASE.apiKey, authDomain: FIREBASE.authDomain || FIREBASE.projectId + '.firebaseapp.com', projectId: FIREBASE.projectId });
+  fbAuth = A.getAuth(app);
+  A.onAuthStateChanged(fbAuth, u => {
+    const was = user; user = u;
+    if (!u) adminOk = false;
+    if (u && (!was || was.uid !== u.uid)) { ls.set(LSG, true); adminLink(); }
+  });
+  return fbAuth;
+}
+async function googleIn() {
+  await loadAuth();
+  const p = new fbA.GoogleAuthProvider();
+  try { await fbA.signInWithPopup(fbAuth, p); }
+  catch (e) {
+    if (/popup-blocked|operation-not-supported|web-storage/.test(e.code || '')) return fbA.signInWithRedirect(fbAuth, p);
+    if (/popup-closed|cancelled-popup/.test(e.code || '')) return;
+    throw e;
+  }
+}
+const idToken = async () => (user ? user.getIdToken() : null);
+
+/* Firestore via REST */
+async function fsReq(path, opt = {}, q = '') {
+  const h = {};
+  if (opt.body) h['Content-Type'] = 'application/json';
+  const tk = await idToken().catch(() => null);
+  if (tk) h.Authorization = 'Bearer ' + tk;
+  return fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE.projectId)}/databases/(default)/documents/${path}?key=${encodeURIComponent(FIREBASE.apiKey)}${q}`, { ...opt, headers: h });
+}
+async function cloudPull(code = syncCode()) {
+  const r = await fsReq('codici/' + code);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const f = (await r.json()).fields;
+  return { data: JSON.parse(f.data.stringValue), updated: Number(f.updated.integerValue) };
+}
+async function cloudPush(arr, updated, code = syncCode()) {
+  const r = await fsReq('codici/' + code, { method: 'PATCH', body: JSON.stringify({ fields: {
+    data: { stringValue: JSON.stringify(arr) }, updated: { integerValue: String(updated) } } }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+/* config/admin: { emails: [...], code: "..." } — leggibile solo dagli admin */
+async function getAdminCode() {
+  const r = await fsReq('config/admin');
+  if (r.status === 403 || r.status === 404) return null;   // non admin
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const f = (await r.json()).fields || {};
+  return f.code ? f.code.stringValue : '';
+}
+async function setAdminCode(code) {
+  const r = await fsReq('config/admin', { method: 'PATCH', body: JSON.stringify({ fields: { code: { stringValue: code } } }) }, '&updateMask.fieldPaths=code');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+let syncState = 'off', syncErr = '', syncT = 0, syncGen = 0;
+function setSync(st, err) {
+  syncState = st; syncErr = err ? String(err.message || err) : '';
+  $('#syncBtn').textContent = { off: '☁ Sincronizzazione', busy: '☁ Sincronizzo…', ok: '☁ Sincronizzato ✓', err: '☁ Sincronizzazione ⚠' }[st];
+}
+function syncErrMsg() {
+  if (/403/.test(syncErr)) return 'Permesso negato: controlla le regole di Firestore.';
+  if (/Failed to fetch|NetworkError|Load failed|import/i.test(syncErr)) return 'Nessuna connessione: i modelli restano salvati qui e verranno inviati appena torni online.';
+  return 'Errore: ' + syncErr;
+}
+const unlink = () => { ls.set(LSK, ''); ls.set(LSTS, 0); ls.set(LSDIRTY, false); setSync('off'); };
+
+var syncReady; // diventa true quando il codice di sincronizzazione è caricato
+function scheduleSync() {
+  if (!syncReady || !syncOn()) return;
+  syncGen++; ls.set(LSDIRTY, true);
+  clearTimeout(syncT); syncT = setTimeout(pushNow, 1200);
+}
+async function pushNow() {
+  clearTimeout(syncT);
+  if (!syncOn()) return;
+  const g = syncGen; setSync('busy');
+  try {
+    const ts = Date.now();
+    await cloudPush(T, ts);
+    ls.set(LSTS, ts);
+    if (g === syncGen) ls.set(LSDIRTY, false);
+    setSync('ok');
+  } catch (e) { setSync('err', e); }
+}
+function applyCloud(c) {
+  const arr = Array.isArray(c.data) ? c.data.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.body === 'string') : [];
+  if (!arr.length) return false;
+  arr.forEach(n => { const o = T.find(t => t.id === n.id); if (o && o.body !== n.body) remapDraft(n.id, o.body, n.body); });
+  T = arr.map(x => ({ id: x.id, name: x.name, body: x.body }));
+  if (!T.some(t => t.id === curId)) { curId = T[0].id; ls.set(LSC, curId); }
+  ls.set(LS, T); ls.set(LSTS, c.updated); ls.set(LSDIRTY, false);
+  renderAll();
+  return true;
+}
+async function pullNow() {
+  if (!syncOn()) return setSync('off');
+  if ($('#dlg').open) return;           // non toccare i modelli mentre li stai modificando
+  setSync('busy');
+  try {
+    const c = await cloudPull();
+    const last = ls.get(LSTS, 0), dirty = ls.get(LSDIRTY, false);
+    if (!c) {
+      if (isAdmin()) return pushNow();  // l'admin ricrea il documento
+      unlink();
+      return toast('Il codice di sincronizzazione è stato cambiato: inserisci quello nuovo da “☁ Sincronizzazione”');
+    }
+    if (c.updated > last) {
+      if (dirty && !confirm('I modelli sono stati modificati sia su questo dispositivo sia su un altro.\n\nOK = usa quelli salvati online\nAnnulla = tieni quelli di questo dispositivo')) return pushNow();
+      if (applyCloud(c)) toast('Modelli aggiornati dagli altri dispositivi');
+    } else if (dirty) return pushNow();
+    setSync('ok');
+  } catch (e) { setSync('err', e); }
+}
+
+/* dopo l'accesso Google: verifica che sia admin, poi ritrova o crea il codice condiviso */
+async function adminLink() {
+  setSync('busy');
+  try {
+    let code = await getAdminCode();
+    if (code === null) {
+      const em = user.email;
+      await fbA.signOut(fbAuth); user = null; ls.set(LSG, false);
+      setSync(syncCode() ? 'ok' : 'off');
+      return toast(`${em} non è tra gli admin. Puoi collegarti con il codice.`);
+    }
+    adminOk = true;
+    if (code) {
+      if (code !== syncCode()) {
+        ls.set(LSK, code); ls.set(LSTS, 0);
+        const c = await cloudPull(code);
+        if (c) { applyCloud(c); toast('Accesso admin eseguito: modelli scaricati'); }
+        else { syncGen++; ls.set(LSDIRTY, true); }
+      }
+      return pullNow();
+    }
+    // nessun codice ancora: lo crea con i modelli di questo dispositivo
+    do { code = newCode(); } while (await cloudPull(code));
+    ls.set(LSK, code); ls.set(LSTS, 0); syncGen++; ls.set(LSDIRTY, true);
+    await pushNow();
+    if (syncState === 'err') throw new Error(syncErr);
+    await setAdminCode(code);
+    setSync('ok');
+    toast('Sincronizzazione attiva', 'Vedi codice', () => $('#syncBtn').click());
+  } catch (e) { setSync('err', e); toast(syncErrMsg()); }
+}
+async function changeCode(nc) {
+  nc = cleanCode(nc);
+  if (nc.length !== CODE_LEN) throw new Error('Il codice deve avere 10 caratteri, solo lettere e numeri');
+  const old = syncCode();
+  if (nc === old) return;
+  if (await cloudPull(nc)) throw new Error('Codice già in uso, scegline un altro');
+  const ts = Date.now();
+  await cloudPush(T, ts, nc);
+  await setAdminCode(nc);
+  ls.set(LSK, nc); ls.set(LSTS, ts); ls.set(LSDIRTY, false);
+  if (old) await fsReq('codici/' + old, { method: 'DELETE' }).catch(() => {});
+  setSync('ok');
+}
+
+$('#syncBtn').onclick = () => {
+  closeSide();
+  const codeBox = `<div style="font:700 24px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;background:var(--bg);border-radius:10px;padding:12px;text-align:center;user-select:all">${fmtCode(syncCode())}</div>`;
+  const errBox = syncState === 'err' ? `<p class="muted" style="color:var(--danger)">${esc(syncErrMsg())}</p>` : '';
+  const note = '<p class="muted">Si sincronizzano solo i modelli. I referti compilati restano su questo dispositivo.</p>';
+  let html;
+  if (!syncConfigured()) {
+    html = `<h2>Sincronizzazione</h2><p class="muted">Non ancora configurata: inserisci i dati del progetto Firebase nel blocco <code>FIREBASE</code> all'inizio del codice. Fino ad allora i modelli restano salvati solo in questo browser.</p>
+      <div class="row"><button value="cancel" class="btn primary">Ok</button></div>`;
+  } else if (isAdmin() && syncCode()) {
+    html = `<h2>Sincronizzazione · admin</h2>
+      <p class="muted">Accesso con ${esc(user.email || 'Google')}. Sugli altri dispositivi tocca “☁ Sincronizzazione” e inserisci questo codice (basta la prima volta):</p>
+      ${codeBox}${errBox}
+      <label>Nuovo codice (10 tra lettere e numeri)<input id="nCode" maxlength="11" placeholder="es. ECOROMA725" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <p class="muted">Cambiando il codice, i dispositivi collegati senza Google dovranno inserire quello nuovo. Gli admin lo ritrovano da soli.</p>
+      ${note}
+      <div class="row"><button value="logout" formnovalidate class="btn danger left">Esci</button><button value="change" class="btn">Cambia codice</button><button value="copy" class="btn">Copia codice</button><button value="now" class="btn primary">Sincronizza ora</button></div>`;
+  } else if (syncCode()) {
+    html = `<h2>Sincronizzazione attiva</h2>
+      <p class="muted">Questo dispositivo è collegato con il codice:</p>${codeBox}${errBox}${note}
+      <div class="row"><button value="unlink" formnovalidate class="btn danger left">Scollega</button><button value="google" class="btn">Accedi con Google (admin)</button><button value="now" class="btn primary">Sincronizza ora</button></div>`;
+  } else {
+    html = `<h2>Sincronizzazione modelli</h2>
+      <p class="muted"><b>Admin:</b> accedi con Google. Se il codice non esiste ancora viene creato con i modelli di questo browser; altrimenti vengono scaricati i modelli condivisi.</p>
+      <div class="row" style="justify-content:flex-start"><button value="google" formnovalidate class="btn primary">Accedi con Google</button></div>
+      <p class="muted"><b>Senza account Google:</b> inserisci il codice di 10 caratteri. I modelli di questo browser verranno sostituiti da quelli online.</p>
+      <label>Codice<input id="sCode" maxlength="11" placeholder="XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="link" class="btn primary">Collega</button></div>`;
+  }
+  openDlg(`<form method="dialog" class="dlgf">${html}</form>`, async (rv, d) => {
+    try {
+      if (rv === 'copy') {
+        try { await navigator.clipboard.writeText(fmtCode(syncCode())); toast('Codice copiato'); } catch (e) { toast(fmtCode(syncCode())); }
+      } else if (rv === 'now') { await pullNow(); toast(syncState === 'err' ? syncErrMsg() : 'Modelli sincronizzati'); }
+      else if (rv === 'google') { await googleIn(); }
+      else if (rv === 'change') {
+        const v = d.querySelector('#nCode').value;
+        if (!v.trim()) return toast('Scrivi prima il nuovo codice');
+        await changeCode(v); toast('Codice cambiato: ' + fmtCode(syncCode()), 'Vedi', () => $('#syncBtn').click());
+      } else if (rv === 'logout') {
+        if (!confirm('Uscire dall’account Google? Questo dispositivo smetterà di sincronizzare i modelli (restano salvati qui).')) return;
+        await fbA.signOut(fbAuth); user = null; adminOk = false; ls.set(LSG, false); unlink(); toast('Uscito');
+      } else if (rv === 'unlink') {
+        if (!confirm('Scollegare questo dispositivo? I modelli restano qui ma non si aggiornano più con gli altri.')) return;
+        unlink(); toast('Dispositivo scollegato');
+      } else if (rv === 'link') {
+        const code = cleanCode(d.querySelector('#sCode').value);
+        if (code.length !== CODE_LEN) return toast('Il codice deve avere 10 caratteri');
+        setSync('busy');
+        const c = await cloudPull(code);
+        if (!c) { setSync('off'); return toast('Codice non trovato: controlla di averlo scritto bene'); }
+        ls.set(LSK, code); applyCloud(c); setSync('ok'); toast('Dispositivo collegato: modelli scaricati');
+      }
+    } catch (e) { setSync('err', e); const m = syncErrMsg(); if (!syncCode()) setSync('off'); toast(m); }
+  });
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') pullNow();
+  else if (ls.get(LSDIRTY, false)) pushNow();
+});
+window.addEventListener('online', pullNow);
+if (syncConfigured() && ls.get(LSG, false)) loadAuth().catch(e => setSync('err', e));
+syncReady = true;
+
 function renderAll() { renderList(); renderSections(); }
 renderAll();
+pullNow();
 if (Object.keys(D().sel).length) toast('Ho ripreso l’ultimo referto compilato', 'Nuovo vuoto', () => $('#resetBtn').click());
 </script>
 </body>
