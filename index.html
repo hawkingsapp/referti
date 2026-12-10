@@ -115,6 +115,15 @@ main{padding:0 22px 40px}
 .vitem .btn{padding:6px 11px;font-size:13.5px}
 .vitem textarea{flex-basis:100%;min-height:260px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafafa}
 .vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none}
+#sexSeg{margin-left:0;align-self:center}
+#sexSeg button{padding:6px 11px}
+#sexSeg button.on{background:var(--acc);color:#fff}
+.jump button.cur{border-color:var(--acc);color:var(--acc);font-weight:600}
+.jump button.has.cur{color:#fff;box-shadow:0 0 0 2px #fff inset}
+.tag.sx{color:#1e40af;background:#dbeafe}
+.esex{border:1px solid var(--line);background:#fff;color:#94a3b8;border-radius:6px;font-size:10.5px;font-weight:700;padding:3px 6px;margin-top:7px;flex:none;min-width:34px}
+.esex.on{color:#1e40af;background:#dbeafe;border-color:#bfdbfe}
+#eUndo:disabled{opacity:.4;cursor:default}
 .opts{display:flex;flex-direction:column;gap:6px;padding:10px}
 .opt{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid transparent;border-radius:11px;cursor:pointer;transition:background .12s,border-color .12s;outline:none;position:relative}
 .opt:hover{background:#f8fafc}
@@ -198,6 +207,13 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   .eopt{gap:6px;padding:4px 2px}
   .dlgf .eopt textarea{font-size:16px}
   #edVis{padding:8px}
+  .jump{top:62px}
+  .sec{scroll-margin-top:120px}
+}
+@media (max-width:480px){
+  .brand>div{display:none}
+  #sexSeg button{padding:5px 9px;font-size:17px}
+  .search input{padding:9px 8px}
 }
 </style>
 </head>
@@ -208,6 +224,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <div class="brand"><span class="logo">R</span><div><b>Referti Rapidi</b><small id="curName"></small></div></div>
   <div class="search"><input id="q" type="search" placeholder="Cerca una frase… (es. cisti, calcolo)"></div>
   <div class="top-actions">
+    <div id="sexSeg" class="seg" hidden title="Sesso del paziente: cambia le frasi di normalità"><button type="button" data-sex="M">♂<span class="lbl"> Maschio</span></button><button type="button" data-sex="F">♀<span class="lbl"> Femmina</span></button></div>
     <button id="normalBtn" class="btn ghost" title="Seleziona le frasi di normalità nelle sezioni vuote">✓<span class="lbl"> Tutto nella norma</span></button>
     <button id="resetBtn" class="btn ghost" title="Nuovo referto (azzera le selezioni)">↺<span class="lbl"> Nuovo</span></button>
   </div>
@@ -224,9 +241,6 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
       <button id="editTpl" class="btn ghost full">✎ Modifica modello attuale</button>
       <button id="syncBtn" class="btn ghost full">☁ Sincronizzazione</button>
       <button id="verBtn" class="btn ghost full" hidden>🕘 Versioni modelli</button>
-      <button id="exportBtn" class="btn ghost full">⬇ Esporta backup modelli</button>
-      <button id="importBtn" class="btn ghost full">⬆ Importa backup</button>
-      <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
   </aside>
 
@@ -267,6 +281,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
    finiscono sulla stessa riga del referto.
    riga vuota        -> separa una frase dall'altra
    * all'inizio      -> frase di normalità (usata da "Tutto nella norma")
+   @M / @F all'inizio -> frase solo per maschio / femmina (es. *@M Prostata ...)
    [__]              -> campo misura da compilare
    [data] / [testo]  -> campo da compilare (il nome è il suggerimento)
    {destro|sinistro} -> rotella di scelta
@@ -482,7 +497,7 @@ In sede retroperitoneale, si osservano alcuni linfonodi ovalari con asse corto f
 In esiti di linfadenectomia pelvica si osserva, lungo i vasi iliaci di {destra|sinistra}, la presenza di una raccolta anecogena con spessore fino a [__] mm; reperto riferibile in prima ipotesi a linfocele da valutare in ambito urologico.
 
 ## Pelvi – utero e annessi
-*Non tumefazioni patologiche in scavo pelvico.
+*@F Non tumefazioni patologiche in scavo pelvico.
 
 Non evidenti tumefazioni patologiche in scavo pelvico in esiti di isterectomia.
 
@@ -537,7 +552,7 @@ Dopo minzione si documenta svuotamento vescicale parafisiologico con residuo sti
 Dopo minzione si documenta parziale svuotamento vescicale con residuo stimato di circa [__] cc.
 
 ## Prostata
-Prostata, indagata per via sovrapubica, nei limiti di norma.
+*@M Prostata, indagata per via sovrapubica, nei limiti di norma.
 
 Prostata, indagata per via sovrapubica, nei limiti superiori di norma con diametro trasverso di circa [__] mm. Al suo interno si osservano calcificazioni in esiti flogistici.
 
@@ -627,8 +642,14 @@ const ls = {
 
 let T = ls.get(LS, null);
 if (!Array.isArray(T) || !T.length) T = DEFAULTS.map(x => ({...x}));
-// aggiunge eventuali modelli fissi nuovi non ancora presenti
-DEFAULTS.forEach(d => { if (!T.some(t => t.id === d.id)) T.push({...d}); });
+/* per ogni modello: data dell'ultima modifica (t.u), modelli eliminati (tombs)
+   e ultimo contenuto noto (known): servono a unire le modifiche di più dispositivi */
+const LSTB = 'rr_tomb_v1', LSKN = 'rr_known_v1';
+let tombs = ls.get(LSTB, {}); if (!tombs || typeof tombs !== 'object') tombs = {};
+let known = ls.get(LSKN, null);
+const kOf = t => t.name + '\u0001' + t.body;
+// aggiunge eventuali modelli fissi nuovi non ancora presenti (se non eliminati)
+DEFAULTS.forEach(d => { if (!T.some(t => t.id === d.id) && tombs[d.id] === undefined) T.push({...d}); });
 let curId = ls.get(LSC, T[0].id);
 if (!T.some(t => t.id === curId)) curId = T[0].id;
 /* date */
@@ -650,10 +671,10 @@ if (drafts._day !== todayISO()) {
 }
 let P = [];
 
-const save = () => { ls.set(LS, T); scheduleSync(); };
 
 /* aggiornamento una tantum del modello Eco addome già salvato nel browser:
    riga vuota prima di "Fegato" e sezioni a scelta multipla */
+const migrated = new Set();
 if (!ls.get('rr_mig_v2', false)) {
   const MULTI_DEF = ['Confronto con precedenti', 'Fegato – lesioni focali', 'Milza – reperti', 'Reni – pareti e corticale',
     'Reni – cisti e lesioni', 'Vescica – minzione', 'Urgenza – fossa iliaca / dolore', 'Altro'];
@@ -662,10 +683,29 @@ if (!ls.get('rr_mig_v2', false)) {
     const secs = parse(t.body);
     if (!secs.some(s => s.brk)) { const f = secs.find(s => s.title === 'Fegato'); if (f) f.brk = true; }
     secs.forEach(s => { if (MULTI_DEF.includes(s.title)) s.multi = true; });
-    t.body = serialize(secs);
+    t.body = serialize(secs); migrated.add(t.id);
   });
-  ls.set('rr_mig_v2', true); save();
+  ls.set('rr_mig_v2', true);
 }
+/* Eco addome: frasi di normalità per sesso (pelvi = femmina, prostata = maschio) */
+function fixBody(id, body) {
+  if (id !== 'eco-addome' || /^\*?@[MF]\s/m.test(body)) return body;
+  return body.replace(/^\*Non tumefazioni patologiche in scavo pelvico\.$/m, '*@F Non tumefazioni patologiche in scavo pelvico.')
+    .replace(/^Prostata, indagata per via sovrapubica, nei limiti di norma\.$/m, '*@M Prostata, indagata per via sovrapubica, nei limiti di norma.');
+}
+T.forEach(t => { const b = fixBody(t.id, t.body); if (b !== t.body) { t.body = b; migrated.add(t.id); } });
+if (!known || typeof known !== 'object') { known = {}; T.forEach(t => { known[t.id] = kOf(t); }); }
+else migrated.forEach(id => { const t = T.find(x => x.id === id); if (t && known[id] !== undefined) known[id] = kOf(t); });
+ls.set(LS, T); ls.set(LSKN, known);
+/* segna data di modifica dei modelli cambiati e quelli eliminati */
+function stamp() {
+  const now = Date.now(), seen = new Set();
+  T.forEach(t => { seen.add(t.id); const k = kOf(t); if (known[t.id] !== k) { t.u = now; known[t.id] = k; delete tombs[t.id]; } });
+  Object.keys(known).forEach(id => { if (!seen.has(id)) { tombs[id] = now; delete known[id]; } });
+  ls.set(LSKN, known); ls.set(LSTB, tombs);
+}
+const save = () => { stamp(); ls.set(LS, T); scheduleSync(); };
+const slugId = name => (norm(String(name)).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'referto') + '-' + Date.now().toString(36).slice(-5);
 const cur = () => T.find(t => t.id === curId) || T[0];
 const D = () => drafts[curId] || (drafts[curId] = { sel: {}, val: {}, notes: '' });
 const persistDraft = () => ls.set(LSD, drafts);
@@ -679,7 +719,10 @@ function parse(body) {
     if (!cur) { cur = { title: 'Generale', multi: false, brk: pend, options: [] }; pend = false; sections.push(cur); }
     let star = false, text = t;
     if (text.startsWith('*')) { star = true; text = text.slice(1).trim(); }
-    cur.options.push({ text, star });
+    let sex = '';
+    const sx = /^@([MF])\s+/.exec(text);
+    if (sx) { sex = sx[1]; text = text.slice(sx[0].length); }
+    cur.options.push({ text, star, sex });
   };
   for (const line of body.replace(/\r/g, '').split('\n')) {
     const h = /^\s*##(\+?)(.*)$/.exec(line);
@@ -703,11 +746,11 @@ function serialize(secs) {
   const out = []; let carry = false;
   secs.forEach(s => {
     const opts = s.options
-      .map(o => ({ star: o.star, text: String(o.text).replace(/\r/g, '').replace(/\n\s*\n+/g, '\n').trim() }))
+      .map(o => ({ star: o.star, sex: o.sex || '', text: String(o.text).replace(/\r/g, '').replace(/\n\s*\n+/g, '\n').trim() }))
       .filter(o => o.text);
     if (!opts.length) { carry = carry || s.brk; return; }
     out.push((s.brk || carry ? '---\n' : '') + '##' + (s.multi ? '+' : '') + ' ' + (String(s.title).trim() || 'Sezione') + '\n' +
-      opts.map(o => (o.star ? '*' : '') + o.text).join('\n\n'));
+      opts.map(o => (o.star ? '*' : '') + (o.sex ? '@' + o.sex + ' ' : '') + o.text).join('\n\n'));
     carry = false;
   });
   return out.join('\n\n') + '\n';
@@ -856,15 +899,21 @@ function renderSections() {
     h += `<section class="sec" id="sec${si}"><header><h3>${esc(s.title)}</h3><span class="cnt"></span><button class="mode${s.multi ? ' multi' : ''}" data-si="${si}" title="Tocca per cambiare: una sola frase oppure più frasi insieme">${s.multi ? '+ più frasi' : '1 frase'}</button><button class="clr" data-si="${si}">Azzera</button></header><div class="opts">`;
     s.options.forEach((o, oi) => {
       const k = si + '.' + oi;
-      h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}" tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}</div></div>`;
+      const sxTag = o.sex ? `<span class="tag sx">${o.sex === 'M' ? '♂ maschio' : '♀ femmina'}</span>` : '';
+      h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}"${o.sex ? ` data-sx="${o.sex}"` : ''} tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}${sxTag}</div></div>`;
     });
     h += '</div></section>';
   });
   h += `<div class="notes"><h3>Note / testo libero</h3><textarea id="notes" placeholder="Testo aggiuntivo che verrà messo in fondo al referto…">${esc(d.notes)}</textarea></div>`;
   $('#sections').innerHTML = h;
   $('#jump').innerHTML = P.map((s, si) => `<button data-si="${si}">${esc(s.title)}</button>`).join('');
+  // pulsanti maschio/femmina solo se il modello ha frasi per sesso
+  $('#sexSeg').hidden = !P.some(s => s.options.some(o => o.sex));
+  $$('#sexSeg button').forEach(b => b.classList.toggle('on', b.dataset.sex === (d.sex || '')));
+  jumpCur = null;
   applySearch();
   update();
+  syncJump();
 }
 
 function fill(text, k) {
@@ -994,8 +1043,11 @@ $('#jump').addEventListener('click', e => {
 });
 
 function applySearch() {
-  const q = norm($('#q').value.trim());
-  $$('.opt').forEach(o => { o.hidden = !!q && !o.classList.contains('on') && !norm(o.textContent).includes(q); });
+  const q = norm($('#q').value.trim()), sx = D().sex || '';
+  $$('.opt').forEach(o => {
+    const sexHide = !!(sx && o.dataset.sx && o.dataset.sx !== sx);
+    o.hidden = sexHide || (!!q && !o.classList.contains('on') && !norm(o.textContent).includes(q));
+  });
   $$('.sec').forEach(s => { s.hidden = !s.querySelector('.opt:not([hidden])'); });
 }
 $('#q').addEventListener('input', applySearch);
@@ -1003,12 +1055,48 @@ $('#q').addEventListener('input', applySearch);
 $('#gap').checked = ls.get('rr_gap_v1', false);
 $('#gap').addEventListener('change', () => { ls.set('rr_gap_v1', $('#gap').checked); update(); });
 
-$('#normalBtn').onclick = () => {
-  const d = D(); let c = 0;
+/* frasi di normalità: @M solo se è scelto Maschio, @F sempre tranne con Maschio */
+const okSex = (o, sx) => !o.sex || (o.sex === 'M' ? sx === 'M' : sx !== 'M');
+function fillNormal() {
+  const d = D(), sx = d.sex || ''; let c = 0;
   P.forEach((s, si) => {
     if (s.options.some((o, oi) => d.sel[si + '.' + oi])) return;
-    s.options.forEach((o, oi) => { if (o.star) { d.sel[si + '.' + oi] = true; c++; } });
+    s.options.forEach((o, oi) => { if (o.star && okSex(o, sx)) { d.sel[si + '.' + oi] = true; c++; } });
   });
+  return c;
+}
+$('#sexSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = D();
+  const hadNormal = P.some((s, si) => s.options.some((o, oi) => o.star && d.sel[si + '.' + oi]));
+  d.sex = d.sex === b.dataset.sex ? '' : b.dataset.sex;
+  // toglie le frasi dell'altro sesso già selezionate
+  P.forEach((s, si) => s.options.forEach((o, oi) => { if (o.sex && d.sex && o.sex !== d.sex) delete d.sel[si + '.' + oi]; }));
+  if (hadNormal) fillNormal();
+  const sc = $('#main').scrollTop; renderSections(); $('#main').scrollTop = sc;
+  toast(d.sex ? (d.sex === 'M' ? 'Paziente maschio' : 'Paziente femmina') : 'Sesso non indicato');
+};
+
+/* barra delle sezioni in alto: segue lo scorrimento */
+let jumpCur = null, jraf = 0;
+function syncJump() {
+  jraf = 0;
+  const bar = $('#jump'); if (!bar) return;
+  const lim = bar.getBoundingClientRect().bottom + 10;
+  let curI = null;
+  $$('.sec').forEach(sec => { if (!sec.hidden && (curI === null || sec.getBoundingClientRect().top <= lim)) curI = sec.id.slice(3); });
+  bar.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.si === curI));
+  if (curI === null || curI === jumpCur) return;
+  jumpCur = curI;
+  const b = bar.querySelector(`button[data-si="${curI}"]`);
+  if (b) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+}
+const onPageScroll = () => { if (!jraf) jraf = requestAnimationFrame(syncJump); };
+$('#main').addEventListener('scroll', onPageScroll, { passive: true });
+window.addEventListener('scroll', onPageScroll, { passive: true });
+
+$('#normalBtn').onclick = () => {
+  const c = fillNormal();
   renderSections();
   toast(c ? `Aggiunte ${c} frasi di normalità nelle sezioni vuote` : 'Nessuna sezione vuota con frase di normalità');
 };
@@ -1098,6 +1186,7 @@ const HELP = `<div class="help">
 <code>* all'inizio</code><span>frase di normalità (usata da “Tutto nella norma”)</span>
 <code>[__]</code><span>campo misura da compilare · <code>[data]</code> <code>[testo]</code> campi con suggerimento</span>
 <code>{destro|sinistro}</code><span>rotella di scelta tra più opzioni</span>
+<code>@M / @F</code><span>dopo l'eventuale <code>*</code>: frase solo per maschio / femmina (es. <code>*@M Prostata…</code>)</span>
 <code>##+ Titolo</code><span>sezione dove si possono scegliere più frasi insieme (con <code>##</code> una frase esclude le altre)</span>
 <code>---</code><span>riga da sola prima di una sezione: lascia una riga vuota nel referto</span>
 <code>Reni – calcoli</code><span>sezioni con lo stesso nome prima del trattino finiscono sulla stessa riga</span>
@@ -1107,7 +1196,10 @@ function openDlg(html, onClose, cls) {
   const d = $('#dlg'); d.innerHTML = html;
   d.className = cls || '';
   d.oncancel = null;
-  d.onclose = () => onClose && onClose(d.returnValue, d);
+  d.onclose = () => {
+    if (onClose) onClose(d.returnValue, d);
+    if (needRender && !d.open) { needRender = false; renderAll(); }
+  };
   d.returnValue = '';
   d.showModal();
   return d;
@@ -1125,7 +1217,7 @@ $('#addTpl').onclick = () => {
     if (rv !== 'ok') return;
     const name = d.querySelector('#nName').value.trim(), raw = d.querySelector('#nBody').value;
     const body = /^\s*##/m.test(raw) ? raw : convertRaw(raw);
-    const t = { id: 't' + Date.now(), name, body };
+    const t = { id: slugId(name), name, body };
     T.push(t); save(); curId = t.id; ls.set(LSC, curId);
     renderAll();
     toast(`“${name}” creato con ${parse(body).length} sezioni: controllalo da Modifica`, 'Modifica', openEdit);
@@ -1138,6 +1230,7 @@ function openEdit() {
   let mode = 'vis', lastTa = null, drag = null, raf = 0, px = 0, py = 0;
   const d = openDlg(`<form method="dialog" class="dlgf">
     <div class="ed-top"><h2>Modifica modello</h2>
+      <button type="button" id="eUndo" class="btn ghost" disabled title="Annulla l'ultima modifica">↶ Indietro</button>
       <div class="seg"><button type="button" data-mode="vis" class="on">Visuale</button><button type="button" data-mode="txt">Testo</button></div>
     </div>
     <label>Nome<input id="eName" required value="${esc(t.name)}"></label>
@@ -1176,7 +1269,8 @@ function openEdit() {
   const vis = d.querySelector('#edVis'), txtBox = d.querySelector('#edTxt'), eBody = d.querySelector('#eBody');
   eBody.value = t.body;
   const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
-  const optH = o => `<div class="eopt${o.star ? ' star' : ''}"><span class="grip" title="Trascina per spostare">⠿</span><textarea rows="1" spellcheck="false">${esc(o.text)}</textarea><button type="button" class="estar" title="Frase di normalità (usata da “Tutto nella norma”)">norma</button><button type="button" class="ex" title="Elimina frase">✕</button></div>`;
+  const SXL = { '': '♂♀', M: '♂ M', F: '♀ F' };
+  const optH = o => `<div class="eopt${o.star ? ' star' : ''}"><span class="grip" title="Trascina per spostare">⠿</span><textarea rows="1" spellcheck="false">${esc(o.text)}</textarea><button type="button" class="estar" title="Frase di normalità (usata da “Tutto nella norma”)">norma</button><button type="button" class="esex${o.sex ? ' on' : ''}" data-sex="${o.sex || ''}" title="Solo per maschio / femmina (tocca per cambiare)">${SXL[o.sex || '']}</button><button type="button" class="ex" title="Elimina frase">✕</button></div>`;
   const secH = s => `<div class="esec"><div class="esec-h"><input class="etitle" value="${esc(s.title)}" placeholder="Nome sezione"><button type="button" class="ebtn eup" title="Sposta sezione su">↑</button><button type="button" class="ebtn edn" title="Sposta sezione giù">↓</button><button type="button" class="ebtn edel" title="Elimina sezione">🗑</button></div><div class="esec-o"><label><input type="checkbox" class="emulti"${s.multi ? ' checked' : ''}> più frasi insieme</label><label><input type="checkbox" class="ebrk"${s.brk ? ' checked' : ''}> riga vuota prima, nel referto</label></div><div class="elist">${s.options.map(optH).join('')}</div><button type="button" class="eadd">+ Aggiungi frase</button></div>`;
   const renderVis = secs => {
     vis.innerHTML = secs.map(secH).join('') + '<button type="button" class="eadd eaddsec">+ Aggiungi sezione</button>';
@@ -1186,9 +1280,31 @@ function openEdit() {
     title: sec.querySelector('.etitle').value.trim() || 'Sezione',
     multi: sec.querySelector('.emulti').checked,
     brk: sec.querySelector('.ebrk').checked,
-    options: [...sec.querySelectorAll('.eopt')].map(o => ({ text: o.querySelector('textarea').value, star: o.classList.contains('star') }))
+    options: [...sec.querySelectorAll('.eopt')].map(o => ({ text: o.querySelector('textarea').value, star: o.classList.contains('star'), sex: o.querySelector('.esex').dataset.sex }))
   }));
   renderVis(parse(t.body));
+
+  /* ↶ Indietro: annulla una modifica alla volta */
+  const undoBtn = d.querySelector('#eUndo');
+  const curState = () => mode === 'txt' ? eBody.value : serialize(collect());
+  let stable = curState(), undoStack = [], utmr = 0;
+  const commit = () => {
+    clearTimeout(utmr);
+    const st = curState();
+    if (st !== stable) { undoStack.push(stable); if (undoStack.length > 100) undoStack.shift(); stable = st; }
+    undoBtn.disabled = !undoStack.length;
+  };
+  const commitSoon = () => { clearTimeout(utmr); utmr = setTimeout(commit, 600); };
+  undoBtn.onclick = () => {
+    commit();
+    if (!undoStack.length) return;
+    stable = undoStack.pop();
+    if (mode === 'txt') eBody.value = stable; else renderVis(parse(stable));
+    undoBtn.disabled = !undoStack.length;
+  };
+  vis.addEventListener('input', commitSoon);
+  vis.addEventListener('change', commit);
+  eBody.addEventListener('input', commitSoon);
 
   // Invio nei campi a riga singola non deve chiudere il riquadro
   d.querySelector('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
@@ -1196,12 +1312,14 @@ function openEdit() {
 
   d.querySelector('.seg').onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.mode === mode) return;
+    commit();
     const goTxt = b.dataset.mode === 'txt';
     if (goTxt) eBody.value = serialize(collect());
     mode = b.dataset.mode; lastTa = null;
     d.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
     vis.hidden = goTxt; txtBox.hidden = !goTxt;
     if (!goTxt) renderVis(parse(eBody.value));
+    stable = curState();
   };
 
   d.querySelector('form').addEventListener('focusin', e => { if (e.target.tagName === 'TEXTAREA') lastTa = e.target; });
@@ -1212,6 +1330,7 @@ function openEdit() {
     lastTa.setRangeText(b.dataset.ins, s, en, 'end');
     lastTa.focus();
     if (lastTa.closest('.eopt')) grow(lastTa);
+    commit();
   });
 
   vis.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') grow(e.target); });
@@ -1219,6 +1338,10 @@ function openEdit() {
     const b = e.target.closest('button'); if (!b) return;
     const sec = b.closest('.esec'), op = b.closest('.eopt');
     if (b.classList.contains('estar')) op.classList.toggle('star');
+    else if (b.classList.contains('esex')) {
+      const nx = { '': 'M', M: 'F', F: '' }[b.dataset.sex || ''];
+      b.dataset.sex = nx; b.textContent = SXL[nx]; b.classList.toggle('on', !!nx);
+    }
     else if (b.classList.contains('ex')) op.remove();
     else if (b.classList.contains('eaddsec')) {
       b.insertAdjacentHTML('beforebegin', secH({ title: '', multi: false, brk: false, options: [{ text: '', star: false }] }));
@@ -1233,6 +1356,7 @@ function openEdit() {
       if (sec.querySelector('.eopt') && !confirm(`Eliminare “${name}” e tutte le sue frasi?`)) return;
       sec.remove();
     }
+    commit();
   });
 
   /* trascinamento dei pallini (mouse e touch) */
@@ -1249,7 +1373,7 @@ function openEdit() {
       if (y < list.getBoundingClientRect().top + 12) list.prepend(drag); else list.append(drag);
     }
   };
-  const endDrag = () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; cancelAnimationFrame(raf); };
+  const endDrag = () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; cancelAnimationFrame(raf); commit(); };
   vis.addEventListener('pointerdown', e => {
     const g = e.target.closest('.grip'); if (!g) return;
     e.preventDefault();
@@ -1272,32 +1396,6 @@ function openEdit() {
 }
 $('#editTpl').onclick = openEdit;
 
-$('#exportBtn').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(T, null, 2)], { type: 'application/json' }));
-  a.download = 'referti-modelli-backup.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast('Backup scaricato: importalo sugli altri dispositivi');
-};
-$('#importBtn').onclick = () => $('#importFile').click();
-$('#importFile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try {
-    const arr = JSON.parse(await f.text());
-    if (!Array.isArray(arr)) throw 0;
-    let c = 0;
-    arr.forEach(x => {
-      if (!x || typeof x.name !== 'string' || typeof x.body !== 'string') return;
-      const id = x.id || 't' + Date.now() + c;
-      const i = T.findIndex(t => t.id === id);
-      if (i >= 0) T[i] = { id, name: x.name, body: x.body }; else T.push({ id, name: x.name, body: x.body });
-      c++;
-    });
-    save(); renderAll(); toast(`Importati ${c} modelli`);
-  } catch (err) { toast('File non valido'); }
-};
-
 /* ---------- mobile drawer ---------- */
 const closeSide = () => { $('#side').classList.remove('open'); $('#overlay').classList.remove('show'); };
 $('#menuBtn').onclick = () => { $('#side').classList.add('open'); $('#overlay').classList.add('show'); };
@@ -1317,7 +1415,7 @@ function toast(msg, label, fn) {
    - gli admin (email nei campi del documento Firestore admin/emails) accedono
      con Google: creano il codice e possono cambiarlo quando vogliono
    - gli altri dispositivi inseriscono solo il codice (10 caratteri), una volta sola */
-const LSK = 'rr_sync_code_v2', LSTS = 'rr_sync_ts_v2', LSDIRTY = 'rr_sync_dirty_v2', LSG = 'rr_google_v1';
+const LSK = 'rr_sync_code_v2', LSG = 'rr_google_v1';
 const CODE_LEN = 10;
 const syncConfigured = () => !!(FIREBASE.apiKey && FIREBASE.projectId);
 const syncCode = () => { const c = ls.get(LSK, ''); return typeof c === 'string' && c.length === CODE_LEN ? c : ''; };
@@ -1367,16 +1465,18 @@ async function fsReq(path, opt = {}, q = '') {
   if (tk) h.Authorization = 'Bearer ' + tk;
   return fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE.projectId)}/databases/(default)/documents/${path}?key=${encodeURIComponent(FIREBASE.apiKey)}${q}`, { ...opt, headers: h });
 }
+/* codici/{codice}: copia di tutti i modelli (anche per chi entra solo col codice) */
 async function cloudPull(code = syncCode()) {
   const r = await fsReq('codici/' + code);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const f = (await r.json()).fields;
-  return { data: JSON.parse(f.data.stringValue), updated: Number(f.updated.integerValue) };
+  const list = JSON.parse(f.data.stringValue);
+  return { list: Array.isArray(list) ? list : [], updated: Number(f.updated.integerValue) };
 }
-async function cloudPush(arr, updated, code = syncCode()) {
+async function cloudPush(list, code = syncCode()) {
   const r = await fsReq('codici/' + code, { method: 'PATCH', body: JSON.stringify({ fields: {
-    data: { stringValue: JSON.stringify(arr) }, updated: { integerValue: String(updated) } } }) });
+    data: { stringValue: JSON.stringify(list) }, updated: { integerValue: String(Date.now()) } } }) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
 }
 /* admin/codice: { code: "..." } — leggibile solo dagli admin elencati in admin/emails */
@@ -1392,8 +1492,39 @@ async function setAdminCode(code) {
   const r = await fsReq('admin/codice', { method: 'PATCH', body: JSON.stringify({ fields: { code: { stringValue: code } } }) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
 }
+/* referti/{id}: un documento per referto (nome, testo, data, autore) + storico in referti/{id}/storia */
+const fsStr = (f, k) => (f && f[k] && f[k].stringValue) || '';
+async function listReferti() {
+  const out = {}; let tok = '';
+  do {
+    const r = await fsReq('referti', {}, '&pageSize=300' + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    (j.documents || []).forEach(doc => {
+      const f = doc.fields || {}, id = decodeURIComponent(doc.name.split('/').pop());
+      out[id] = { id, name: fsStr(f, 'name'), body: fsStr(f, 'body'), by: fsStr(f, 'by'),
+        u: Number((f.u && f.u.integerValue) || 0), del: !!(f.del && f.del.booleanValue) };
+    });
+    tok = j.nextPageToken || '';
+  } while (tok);
+  return out;
+}
+async function pushReferto(rec) {
+  const by = (user && user.email) || '';
+  const path = 'referti/' + encodeURIComponent(rec.id);
+  const r = await fsReq(path, { method: 'PATCH', body: JSON.stringify({ fields: {
+    name: { stringValue: rec.name }, body: { stringValue: rec.body }, u: { integerValue: String(rec.u) },
+    by: { stringValue: by }, del: { booleanValue: !!rec.del } } }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (rec.del) return;
+  const h = await fsReq(path + '/storia', { method: 'POST', body: JSON.stringify({ fields: {
+    name: { stringValue: rec.name }, body: { stringValue: rec.body }, u: { integerValue: String(rec.u) },
+    by: { stringValue: by }, ts: { integerValue: String(Date.now()) } } }) });
+  if (!h.ok) throw new Error('HTTP ' + h.status);
+}
 
-let syncState = 'off', syncErr = '', syncT = 0, syncGen = 0;
+let needRender = false;
+let syncState = 'off', syncErr = '', syncT = 0, syncBusy = false, syncAgain = false, refertiErr = '';
 function setSync(st, err) {
   syncState = st; syncErr = err ? String(err.message || err) : '';
   $('#verBtn').hidden = !isAdmin();
@@ -1404,54 +1535,89 @@ function syncErrMsg() {
   if (/Failed to fetch|NetworkError|Load failed|import/i.test(syncErr)) return 'Nessuna connessione: i modelli restano salvati qui e verranno inviati appena torni online.';
   return 'Errore: ' + syncErr;
 }
-const unlink = () => { ls.set(LSK, ''); ls.set(LSTS, 0); ls.set(LSDIRTY, false); setSync('off'); };
+const unlink = () => { clearTimeout(syncT); syncT = 0; ls.set(LSK, ''); setSync('off'); };
 
 var syncReady; // diventa true quando il codice di sincronizzazione è caricato
 function scheduleSync() {
   if (!syncReady || !syncOn()) return;
-  syncGen++; ls.set(LSDIRTY, true);
-  clearTimeout(syncT); syncT = setTimeout(pushNow, 1200);
+  clearTimeout(syncT); syncT = setTimeout(syncNow, 1200);
 }
-async function pushNow() {
-  clearTimeout(syncT);
-  if (!syncOn()) return;
-  const g = syncGen; setSync('busy');
-  try {
-    const ts = Date.now();
-    await cloudPush(T, ts);
-    ls.set(LSTS, ts);
-    if (g === syncGen) ls.set(LSDIRTY, false);
-    setSync('ok');
-  } catch (e) { setSync('err', e); }
+
+/* unione per singolo referto: vince la modifica più recente (a parità, quella online) */
+function mergeIn(list) {
+  let ch = false;
+  (list || []).forEach(x => {
+    if (!x || typeof x.id !== 'string' || !x.id) return;
+    const r = { id: x.id, name: String(x.name || ''), body: typeof x.body === 'string' ? fixBody(x.id, x.body) : '', u: Number(x.u) || 0, del: !!x.del };
+    if (!r.del && !r.body) return;
+    const i = T.findIndex(t => t.id === r.id);
+    const lu = i >= 0 ? (T[i].u || 0) : (tombs[r.id] !== undefined ? tombs[r.id] : -1);
+    if (r.u < lu) return;
+    if (r.del) {
+      if (i < 0) { if (tombs[r.id] === undefined) { tombs[r.id] = r.u; ch = true; } return; }
+      T.splice(i, 1); tombs[r.id] = r.u; delete known[r.id]; ch = true; return;
+    }
+    if (i >= 0) {
+      const t = T[i];
+      if (t.name === r.name && t.body === r.body) { if ((t.u || 0) !== r.u) { t.u = r.u; ch = true; } return; }
+      if (t.body !== r.body) remapDraft(t.id, t.body, r.body);
+      T[i] = { id: r.id, name: r.name, body: r.body, u: r.u };
+    } else T.push({ id: r.id, name: r.name, body: r.body, u: r.u });
+    delete tombs[r.id]; known[r.id] = r.name + '\u0001' + r.body; ch = true;
+  });
+  return ch;
 }
-function applyCloud(c) {
-  const arr = Array.isArray(c.data) ? c.data.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.body === 'string') : [];
-  if (!arr.length) return false;
-  arr.forEach(n => { const o = T.find(t => t.id === n.id); if (o && o.body !== n.body) remapDraft(n.id, o.body, n.body); });
-  T = arr.map(x => ({ id: x.id, name: x.name, body: x.body }));
+const buildMirror = () => T.map(t => ({ id: t.id, name: t.name, body: t.body, u: t.u || 0 }))
+  .concat(Object.keys(tombs).map(id => ({ id, del: true, u: tombs[id] })));
+function differs(a, b) {
+  const m = new Map((b || []).filter(x => x && x.id).map(x => [x.id, x]));
+  if (m.size !== a.length) return true;
+  return a.some(x => { const y = m.get(x.id); return !y || (Number(y.u) || 0) !== x.u || !!y.del !== !!x.del || (!x.del && (y.name !== x.name || y.body !== x.body)); });
+}
+function afterMerge() {
+  const before = cur();
+  if (!T.length) T = DEFAULTS.map(x => ({ ...x }));
   if (!T.some(t => t.id === curId)) { curId = T[0].id; ls.set(LSC, curId); }
-  ls.set(LS, T); ls.set(LSTS, c.updated); ls.set(LSDIRTY, false);
-  renderAll();
+  ls.set(LS, T); ls.set(LSKN, known); ls.set(LSTB, tombs);
+  if ($('#dlg').open) { needRender = true; return; }
+  if (cur() !== before || kOf(cur()) !== kOf(before)) renderAll(); else renderList();
+}
+
+async function syncOnce() {
+  const admin = isAdmin();
+  if (admin) { const ac = await getAdminCode(); if (ac && ac !== syncCode()) ls.set(LSK, ac); }
+  const c = await cloudPull();
+  if (!c && !admin) {
+    unlink();
+    toast('Il codice di sincronizzazione è stato cambiato: inserisci quello nuovo da “☁ Sincronizzazione”');
+    return false;
+  }
+  let A = null; refertiErr = '';
+  if (admin) { try { A = await listReferti(); } catch (e) { refertiErr = e.message; } }
+  let ch = false;
+  if (A) ch = mergeIn(Object.values(A)) || ch;
+  if (c) ch = mergeIn(c.list) || ch;
+  if (ch) afterMerge();
+  if (A) {
+    for (const t of T) { const r = A[t.id]; if (!r || (t.u || 0) > r.u) await pushReferto({ id: t.id, name: t.name, body: t.body, u: t.u || 0 }); }
+    for (const id of Object.keys(tombs)) { const r = A[id]; if (r && !r.del && tombs[id] > r.u) await pushReferto({ id, name: r.name, body: r.body, u: tombs[id], del: true }); }
+  }
+  const mirror = buildMirror();
+  if (!c || differs(mirror, c.list)) await cloudPush(mirror);
   return true;
 }
-async function pullNow() {
+async function syncNow() {
+  clearTimeout(syncT); syncT = 0;
   if (!syncOn()) return setSync('off');
-  if ($('#dlg').open) return;           // non toccare i modelli mentre li stai modificando
-  setSync('busy');
+  if ($('#dlg').open) { syncT = setTimeout(syncNow, 1500); return; }  // non toccare i modelli mentre li stai modificando
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true; setSync('busy');
   try {
-    const c = await cloudPull();
-    const last = ls.get(LSTS, 0), dirty = ls.get(LSDIRTY, false);
-    if (!c) {
-      if (isAdmin()) return pushNow();  // l'admin ricrea il documento
-      unlink();
-      return toast('Il codice di sincronizzazione è stato cambiato: inserisci quello nuovo da “☁ Sincronizzazione”');
-    }
-    if (c.updated > last) {
-      if (dirty && !confirm('I modelli sono stati modificati sia su questo dispositivo sia su un altro.\n\nOK = usa quelli salvati online\nAnnulla = tieni quelli di questo dispositivo')) return pushNow();
-      if (applyCloud(c)) toast('Modelli aggiornati dagli altri dispositivi');
-    } else if (dirty) return pushNow();
-    setSync('ok');
+    let ok = true;
+    do { syncAgain = false; ok = await syncOnce(); } while (ok && syncAgain);
+    if (syncOn()) setSync('ok');
   } catch (e) { setSync('err', e); }
+  syncBusy = false;
 }
 
 /* dopo l'accesso Google: verifica che sia admin, poi ritrova o crea il codice condiviso */
@@ -1465,24 +1631,19 @@ async function adminLink() {
       setSync(syncCode() ? 'ok' : 'off');
       return toast(`${em} non è tra gli admin. Puoi collegarti con il codice.`);
     }
-    adminOk = true; setSync('busy');
-    if (code) {
-      if (code !== syncCode()) {
-        ls.set(LSK, code); ls.set(LSTS, 0);
-        const c = await cloudPull(code);
-        if (c) { applyCloud(c); toast('Accesso admin eseguito: modelli scaricati'); }
-        else { syncGen++; ls.set(LSDIRTY, true); }
-      }
-      return pullNow();
+    adminOk = true;
+    if (!code) {
+      // nessun codice ancora: lo crea con i modelli di questo dispositivo
+      do { code = newCode(); } while (await cloudPull(code));
+      await cloudPush(buildMirror(), code);
+      await setAdminCode(code);
+      ls.set(LSK, code);
+      toast('Sincronizzazione attiva', 'Vedi codice', () => $('#syncBtn').click());
+    } else if (code !== syncCode()) {
+      ls.set(LSK, code);
+      toast('Accesso admin eseguito: modelli sincronizzati');
     }
-    // nessun codice ancora: lo crea con i modelli di questo dispositivo
-    do { code = newCode(); } while (await cloudPull(code));
-    ls.set(LSK, code); ls.set(LSTS, 0); syncGen++; ls.set(LSDIRTY, true);
-    await pushNow();
-    if (syncState === 'err') throw new Error(syncErr);
-    await setAdminCode(code);
-    setSync('ok');
-    toast('Sincronizzazione attiva', 'Vedi codice', () => $('#syncBtn').click());
+    await syncNow();
   } catch (e) { setSync('err', e); toast(syncErrMsg()); }
 }
 async function changeCode(nc) {
@@ -1491,10 +1652,9 @@ async function changeCode(nc) {
   const old = syncCode();
   if (nc === old) return;
   if (await cloudPull(nc)) throw new Error('Codice già in uso, scegline un altro');
-  const ts = Date.now();
-  await cloudPush(T, ts, nc);
+  await cloudPush(buildMirror(), nc);
   await setAdminCode(nc);
-  ls.set(LSK, nc); ls.set(LSTS, ts); ls.set(LSDIRTY, false);
+  ls.set(LSK, nc);
   if (old) await fsReq('codici/' + old, { method: 'DELETE' }).catch(() => {});
   setSync('ok');
 }
@@ -1515,16 +1675,17 @@ $('#syncBtn').onclick = () => {
       <label>Nuovo codice (10 tra lettere e numeri)<input id="nCode" maxlength="11" placeholder="es. ECOROMA725" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
       <p class="muted">Cambiando il codice, i dispositivi collegati senza Google dovranno inserire quello nuovo. Gli admin lo ritrovano da soli.</p>
       ${note}
-      <div class="row"><button value="logout" formnovalidate class="btn danger left">Esci</button><button value="change" class="btn">Cambia codice</button><button value="copy" class="btn">Copia codice</button><button value="now" class="btn primary">Sincronizza ora</button></div>`;
+      ${refertiErr ? `<p class="muted" style="color:var(--danger)">Raccolta “referti” non accessibile (${esc(refertiErr)}): aggiorna le regole di Firestore.</p>` : ''}
+      <div class="row"><button value="logout" formnovalidate class="btn danger left">Logout</button><button value="cancel" formnovalidate class="btn ghost">‹ Indietro</button><button value="change" class="btn">Cambia codice</button><button value="copy" formnovalidate class="btn">Copia codice</button><button value="now" formnovalidate class="btn primary">Sincronizza ora</button></div>`;
   } else if (syncCode()) {
     html = `<h2>Sincronizzazione attiva</h2>
       <p class="muted">Questo dispositivo è collegato con il codice:</p>${codeBox}${errBox}${note}
-      <div class="row"><button value="unlink" formnovalidate class="btn danger left">Scollega</button><button value="google" class="btn">Accedi con Google (admin)</button><button value="now" class="btn primary">Sincronizza ora</button></div>`;
+      <div class="row"><button value="unlink" formnovalidate class="btn danger left">Scollega</button><button value="cancel" formnovalidate class="btn ghost">‹ Indietro</button><button value="google" class="btn">Accedi con Google (admin)</button><button value="now" class="btn primary">Sincronizza ora</button></div>`;
   } else {
     html = `<h2>Sincronizzazione modelli</h2>
       <p class="muted"><b>Admin:</b> accedi con Google. Se il codice non esiste ancora viene creato con i modelli di questo browser; altrimenti vengono scaricati i modelli condivisi.</p>
       <div class="row" style="justify-content:flex-start"><button value="google" formnovalidate class="btn primary">Accedi con Google</button></div>
-      <p class="muted"><b>Senza account Google:</b> inserisci il codice di 10 caratteri. I modelli di questo browser verranno sostituiti da quelli online.</p>
+      <p class="muted"><b>Senza account Google:</b> inserisci il codice di 10 caratteri. I modelli online vengono uniti a quelli di questo browser.</p>
       <label>Codice<input id="sCode" maxlength="11" placeholder="XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
       <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="link" class="btn primary">Collega</button></div>`;
   }
@@ -1532,14 +1693,14 @@ $('#syncBtn').onclick = () => {
     try {
       if (rv === 'copy') {
         try { await navigator.clipboard.writeText(fmtCode(syncCode())); toast('Codice copiato'); } catch (e) { toast(fmtCode(syncCode())); }
-      } else if (rv === 'now') { await pullNow(); toast(syncState === 'err' ? syncErrMsg() : 'Modelli sincronizzati'); }
+      } else if (rv === 'now') { await syncNow(); toast(syncState === 'err' ? syncErrMsg() : 'Modelli sincronizzati'); }
       else if (rv === 'google') { await googleIn(); }
       else if (rv === 'change') {
         const v = d.querySelector('#nCode').value;
         if (!v.trim()) return toast('Scrivi prima il nuovo codice');
         await changeCode(v); toast('Codice cambiato: ' + fmtCode(syncCode()), 'Vedi', () => $('#syncBtn').click());
       } else if (rv === 'logout') {
-        if (!confirm('Uscire dall’account Google? Questo dispositivo smetterà di sincronizzare i modelli (restano salvati qui).')) return;
+        if (!confirm('Fare logout dall’account Google? Questo dispositivo smetterà di sincronizzare i modelli (restano salvati qui).')) return;
         await fbA.signOut(fbAuth); user = null; adminOk = false; ls.set(LSG, false); unlink(); toast('Uscito');
       } else if (rv === 'unlink') {
         if (!confirm('Scollegare questo dispositivo? I modelli restano qui ma non si aggiornano più con gli altri.')) return;
@@ -1550,16 +1711,16 @@ $('#syncBtn').onclick = () => {
         setSync('busy');
         const c = await cloudPull(code);
         if (!c) { setSync('off'); return toast('Codice non trovato: controlla di averlo scritto bene'); }
-        ls.set(LSK, code); applyCloud(c); setSync('ok'); toast('Dispositivo collegato: modelli scaricati');
+        ls.set(LSK, code); await syncNow(); toast('Dispositivo collegato: modelli sincronizzati');
       }
     } catch (e) { setSync('err', e); const m = syncErrMsg(); if (!syncCode()) setSync('off'); toast(m); }
   });
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') pullNow();
-  else if (ls.get(LSDIRTY, false)) pushNow();
+  if (document.visibilityState === 'visible') syncNow();
+  else if (syncT) syncNow();
 });
-window.addEventListener('online', pullNow);
+window.addEventListener('online', syncNow);
 if (syncConfigured() && ls.get(LSG, false)) loadAuth().catch(e => setSync('err', e));
 syncReady = true;
 
@@ -1585,49 +1746,94 @@ function restoreOne(m) {
   else T.push({ id: m.id, name: m.name, body: m.body });
 }
 
+async function listStoria(id) {
+  const r = await fsReq('referti/' + encodeURIComponent(id) + '/storia', {}, '&pageSize=200&orderBy=ts%20desc');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return ((await r.json()).documents || []).map(x => { const f = x.fields || {}; return {
+    id, name: fsStr(f, 'name'), body: fsStr(f, 'body'), by: fsStr(f, 'by'), ts: Number((f.ts && f.ts.integerValue) || 0) }; });
+}
+
 $('#verBtn').onclick = () => {
   closeSide();
   if (!isAdmin()) return toast('Solo gli admin possono vedere le versioni');
   const d = openDlg(`<form method="dialog" class="dlgf">
-    <h2>Versioni dei modelli</h2>
-    <p class="muted">Salva una copia dei modelli di adesso: potrai riaprirla quando vuoi, rileggere una frase o ripristinarla.</p>
-    <div class="vhead"><input id="vNote" placeholder="Nota facoltativa (es. prima di cambiare le frasi del fegato)" style="flex:1;min-width:200px"><button type="button" id="vSave" class="btn primary">💾 Salva versione attuale</button></div>
-    <div id="vList" class="vlist"><p class="muted">Carico le versioni…</p></div>
+    <div class="ed-top"><h2>Versioni dei modelli</h2>
+      <div class="seg"><button type="button" data-tab="ref" class="on">Per referto</button><button type="button" data-tab="snap">Copie complete</button></div>
+    </div>
+    <p class="muted" id="vInfo"></p>
+    <div class="vhead" id="vSnapHead" hidden><input id="vNote" placeholder="Nota facoltativa (es. prima di cambiare le frasi del fegato)" style="flex:1;min-width:200px"><button type="button" id="vSave" class="btn primary">💾 Salva versione attuale</button></div>
+    <div id="vList" class="vlist"><p class="muted">Carico…</p></div>
     <div class="row"><button value="cancel" class="btn ghost">Chiudi</button></div>
   </form>`, null, 'big');
-  const box = d.querySelector('#vList');
-  let vers = [];
-  const showList = async () => {
-    box.innerHTML = '<p class="muted">Carico le versioni…</p>';
-    try { vers = await listVersions(); } catch (e) { box.innerHTML = `<p class="muted" style="color:var(--danger)">Impossibile caricare le versioni (${esc(e.message)}). Controlla le regole di Firestore.</p>`; return; }
-    box.innerHTML = vers.length ? vers.map((v, i) => `<div class="vitem"><div class="vt"><b>${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><small>${esc(v.by || '')} · ${v.data.length} modell${v.data.length === 1 ? 'o' : 'i'}</small></div><button type="button" class="btn" data-open="${i}">Apri</button><button type="button" class="btn danger" data-del="${i}" title="Elimina versione">✕</button></div>`).join('')
-      : '<p class="muted">Nessuna versione salvata. Premi “Salva versione attuale” per crearne una.</p>';
+  const box = d.querySelector('#vList'), info = d.querySelector('#vInfo');
+  const safety = async () => { try { await saveVersion('Automatica: prima del ripristino'); } catch (_) {} };
+  const errBox = e => `<p class="muted" style="color:var(--danger)">Impossibile caricare (${esc(e.message)}). Controlla le regole di Firestore.</p>`;
+  /* azioni comuni su un testo di referto (m = {id, name, body}) */
+  const itemActions = (j) => `<button type="button" class="btn" data-see="${j}">Vedi testo</button><button type="button" class="btn" data-copy="${j}">Aggiungi come copia</button><button type="button" class="btn primary" data-one="${j}">Ripristina</button>`;
+  const doAction = async (b, m, label) => {
+    if (b.dataset.see !== undefined) {
+      const it = b.closest('.vitem'), ta = it.querySelector('textarea');
+      if (ta) { ta.remove(); b.textContent = 'Vedi testo'; }
+      else { it.insertAdjacentHTML('beforeend', `<textarea readonly>${esc(m.body)}</textarea>`); b.textContent = 'Nascondi testo'; }
+    } else if (b.dataset.copy !== undefined) {
+      T.push({ id: slugId(m.name), name: `${m.name} (${label})`, body: m.body });
+      save(); renderList(); toast('Aggiunta come nuovo modello nella lista a sinistra');
+    } else if (b.dataset.one !== undefined) {
+      if (!confirm(`Sostituire il modello “${m.name}” attuale con questa versione?\nPrima viene salvata in automatico una copia completa dei modelli attuali.`)) return;
+      await safety(); restoreOne(m); save(); renderAll(); toast(`“${m.name}” ripristinato`);
+    }
   };
-  const showVersion = v => {
-    box.innerHTML = `<div class="vhead"><button type="button" class="btn" data-back>‹ Tutte le versioni</button><b style="flex:1">${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><button type="button" class="btn primary" data-all>Ripristina tutti i modelli</button></div>` +
-      v.data.map((m, j) => `<div class="vitem"><div class="vt"><b>${esc(m.name)}</b><small>${parse(m.body).length} sezioni${T.some(t => t.id === m.id) ? '' : ' · non più presente'}</small></div><button type="button" class="btn" data-see="${j}">Vedi testo</button><button type="button" class="btn" data-copy="${j}">Aggiungi come copia</button><button type="button" class="btn primary" data-one="${j}">Ripristina</button></div>`).join('');
+
+  /* ---- scheda "Per referto": raccolta referti + storico di ogni referto ---- */
+  let refs = [];
+  const showRefs = async () => {
+    info.textContent = 'Ogni referto salvato online, con lo storico di tutte le sue versioni (anche di quelli eliminati).';
+    box.innerHTML = '<p class="muted">Carico i referti…</p>';
+    try { refs = Object.values(await listReferti()).sort((a, b) => b.u - a.u); } catch (e) { box.innerHTML = errBox(e); return; }
+    box.innerHTML = refs.length ? refs.map((r, i) => `<div class="vitem"><div class="vt"><b>${esc(r.name)}${r.del ? ' · <span style="color:var(--danger)">eliminato</span>' : ''}</b><small>${r.u ? 'ultima modifica ' + esc(fmtTs(r.u)) : 'originale'}${r.by ? ' · ' + esc(r.by) : ''}</small></div><button type="button" class="btn" data-hist="${i}">Storico</button></div>`).join('')
+      : '<p class="muted">Nessun referto online per ora: compariranno alla prossima sincronizzazione.</p>';
+    box.onclick = e => { const b = e.target.closest('[data-hist]'); if (b) showHist(refs[b.dataset.hist]); };
+  };
+  const showHist = async r => {
+    box.innerHTML = '<p class="muted">Carico lo storico…</p>';
+    let hs;
+    try { hs = await listStoria(r.id); } catch (e) { box.innerHTML = errBox(e); return; }
+    box.innerHTML = `<div class="vhead"><button type="button" class="btn" data-back>‹ Tutti i referti</button><b style="flex:1">${esc(r.name)}</b></div>` +
+      (hs.length ? hs.map((h, j) => `<div class="vitem"><div class="vt"><b>${esc(fmtTs(h.ts))}${j === 0 ? ' · ultima' : ''}</b><small>${esc(h.name)}${h.by ? ' · ' + esc(h.by) : ''} · ${parse(h.body).length} sezioni</small></div>${itemActions(j)}</div>`).join('')
+        : '<p class="muted">Nessuna versione salvata per questo referto.</p>');
     box.scrollTop = 0;
     box.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-back')) { box.onclick = listClick; return showList(); }
-      const safety = async () => { try { await saveVersion('Automatica: prima del ripristino'); } catch (_) {} };
+      if (b.hasAttribute('data-back')) return showRefs();
+      const j = b.dataset.see ?? b.dataset.copy ?? b.dataset.one; const h = hs[j]; if (!h) return;
+      await doAction(b, { id: r.id, name: h.name, body: h.body }, fmtTs(h.ts));
+    };
+  };
+
+  /* ---- scheda "Copie complete": fotografie di tutti i modelli ---- */
+  let vers = [];
+  const showList = async () => {
+    info.textContent = 'Salva una copia di tutti i modelli di adesso: potrai riaprirla quando vuoi, rileggere una frase o ripristinarla.';
+    box.innerHTML = '<p class="muted">Carico le versioni…</p>';
+    try { vers = await listVersions(); } catch (e) { box.innerHTML = errBox(e); return; }
+    box.innerHTML = vers.length ? vers.map((v, i) => `<div class="vitem"><div class="vt"><b>${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><small>${esc(v.by || '')} · ${v.data.length} modell${v.data.length === 1 ? 'o' : 'i'}</small></div><button type="button" class="btn" data-open="${i}">Apri</button><button type="button" class="btn danger" data-del="${i}" title="Elimina versione">✕</button></div>`).join('')
+      : '<p class="muted">Nessuna versione salvata. Premi “Salva versione attuale” per crearne una.</p>';
+    box.onclick = listClick;
+  };
+  const showVersion = v => {
+    box.innerHTML = `<div class="vhead"><button type="button" class="btn" data-back>‹ Tutte le versioni</button><b style="flex:1">${esc(fmtTs(v.ts))}${v.note ? ' · ' + esc(v.note) : ''}</b><button type="button" class="btn primary" data-all>Ripristina tutti i modelli</button></div>` +
+      v.data.map((m, j) => `<div class="vitem"><div class="vt"><b>${esc(m.name)}</b><small>${parse(m.body).length} sezioni${T.some(t => t.id === m.id) ? '' : ' · non più presente'}</small></div>${itemActions(j)}</div>`).join('');
+    box.scrollTop = 0;
+    box.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-back')) return showList();
       if (b.hasAttribute('data-all')) {
         if (!confirm('Sostituire TUTTI i modelli attuali con quelli di questa versione?\nPrima viene salvata in automatico una versione di quelli attuali.')) return;
         await safety(); v.data.forEach(restoreOne); T = T.filter(t => v.data.some(m => m.id === t.id));
         save(); renderAll(); d.close(); return toast('Modelli ripristinati');
       }
       const m = v.data[b.dataset.see ?? b.dataset.copy ?? b.dataset.one]; if (!m) return;
-      if (b.dataset.see !== undefined) {
-        const it = b.closest('.vitem'), ta = it.querySelector('textarea');
-        if (ta) { ta.remove(); b.textContent = 'Vedi testo'; }
-        else { it.insertAdjacentHTML('beforeend', `<textarea readonly>${esc(m.body)}</textarea>`); b.textContent = 'Nascondi testo'; }
-      } else if (b.dataset.copy !== undefined) {
-        T.push({ id: 't' + Date.now(), name: `${m.name} (${fmtTs(v.ts)})`, body: m.body });
-        save(); renderList(); toast('Aggiunta come nuovo modello nella lista a sinistra');
-      } else {
-        if (!confirm(`Sostituire il modello “${m.name}” attuale con questa versione?\nPrima viene salvata in automatico una versione di quelli attuali.`)) return;
-        await safety(); restoreOne(m); save(); renderAll(); toast(`“${m.name}” ripristinato`);
-      }
+      await doAction(b, m, fmtTs(v.ts));
     };
   };
   const listClick = async e => {
@@ -1641,19 +1847,25 @@ $('#verBtn').onclick = () => {
       showList();
     }
   };
-  box.onclick = listClick;
   d.querySelector('#vSave').onclick = async () => {
     const b = d.querySelector('#vSave'); b.disabled = true;
     try { await saveVersion(d.querySelector('#vNote').value.trim()); d.querySelector('#vNote').value = ''; toast('Versione salvata'); await showList(); }
     catch (e) { toast('Errore nel salvataggio: ' + e.message); }
     b.disabled = false;
   };
-  showList();
+  d.querySelector('.seg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    d.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
+    const snap = b.dataset.tab === 'snap';
+    d.querySelector('#vSnapHead').hidden = !snap;
+    if (snap) showList(); else showRefs();
+  };
+  showRefs();
 };
 
 function renderAll() { renderList(); renderSections(); }
 renderAll();
-pullNow();
+syncNow();
 if (Object.keys(D().sel).length) toast('Ho ripreso l’ultimo referto compilato', 'Nuovo vuoto', () => $('#resetBtn').click());
 </script>
 </body>
