@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Referti Rapidi</title>
 <meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Referti">
 <style>
 :root{
   --bg:#f3f5f7;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;
@@ -121,9 +125,15 @@ main{padding:0 22px 40px}
 .jump button.cur{border-color:var(--acc);color:var(--acc);font-weight:600}
 .jump button.has.cur{color:#fff;box-shadow:0 0 0 2px #fff inset}
 .tag.sx{color:#1e40af;background:#dbeafe}
+.tag.fq{color:#92400e;background:#fef3c7;text-transform:none}
 .esex{border:1px solid var(--line);background:#fff;color:#94a3b8;border-radius:6px;font-size:10.5px;font-weight:700;padding:3px 6px;margin-top:7px;flex:none;min-width:34px}
 .esex.on{color:#1e40af;background:#dbeafe;border-color:#bfdbfe}
 #eUndo:disabled{opacity:.4;cursor:default}
+.eopt.doubt{background:#fef9c3;border-color:#fde68a}
+.etxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.ewhy{color:#92400e;font-size:12px;padding:0 8px 4px}
+.ed-hl{background:#fef9c3;border-radius:4px;padding:0 4px}
+.ed-sum{background:var(--accbg);border-radius:10px;padding:8px 12px}
 .opts{display:flex;flex-direction:column;gap:6px;padding:10px}
 .opt{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1.5px solid transparent;border-radius:11px;cursor:pointer;transition:background .12s,border-color .12s;outline:none;position:relative}
 .opt:hover{background:#f8fafc}
@@ -254,6 +264,7 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
     <div id="preview" class="paper" spellcheck="false"></div>
     <p class="hint">Puoi anche correggere a mano il testo qui sopra prima di copiarlo.</p>
     <label class="tog"><input type="checkbox" id="gap"> Riga vuota tra un organo e l'altro</label>
+    <label class="tog"><input type="checkbox" id="topUse"> Frasi più usate in cima a ogni sezione</label>
     <div class="out-actions">
       <button id="copyBtn" class="btn primary big">⧉ Copia · Times New Roman 12</button>
       <button id="shareBtn" class="btn">↗ Condividi</button>
@@ -811,24 +822,77 @@ const isNormal = t => !/\[|\{/.test(t) &&
   /nei limiti di norma|nella norma|normodistes|non evidenti|non grossolane|non idronefrosi|non falde|non tumefazioni|non dilatat/i.test(t) &&
   !/ispessit|dilatazion|ectasi|esiti|ateromasia|calcolo\b|presenza di/i.test(t);
 
-/* testo incollato "grezzo" (come da Word) -> modello */
-function convertRaw(raw) {
+/* parole che, separate da "/", diventano una tendina (es. destro/sinistro, RM/TC) */
+const VOCAB = /^(destr[oaie]|sinistr[oaie]|dx|sx|superiore|inferiore|medio|media|anteriore|posteriore|laterale|mediale|prossimale|distale|craniale|caudale|RM|TC|RX|lieve|lievi|modest[oaie]|moderat[oaie]|marcat[oaie]|sever[oaie]|I|II|III|IV|V)$/i;
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* tendine già usate nei tuoi modelli: le stesse parole nel testo nuovo diventano tendine */
+function learnedGroups() {
+  const groups = [], seen = new Set();
+  T.forEach(t => (t.body.match(/\{[^}]+\}/g) || []).forEach(g => {
+    const opts = g.slice(1, -1).split('|').map(x => x.trim()).filter(Boolean);
+    if (opts.length < 2 || opts.some(o => o.replace(/[^\p{L}]/gu, '').length < 4)) return;
+    const key = opts.map(o => o.toLowerCase()).sort().join('|');
+    if (seen.has(key)) return; seen.add(key); groups.push(opts);
+  }));
+  return groups;
+}
+const CH = '\u0002';   // segna le tendine proposte (da controllare)
+const capFirst = x => x.charAt(0).toUpperCase() + x.slice(1);
+function proposeChoices(line, groups) {
+  // lavora solo sul testo fuori da [..] e {..}
+  return line.split(/(\[[^\]]*\]|\{[^}]*\})/).map((part, n) => {
+    if (n % 2) return part;
+    // 1) alternative scritte con lo slash: destro/sinistro, RM/TC, superiore/medio/inferiore
+    part = part.replace(/(?<![\p{L}\d\/])[\p{L}]+(?:\s*\/\s*[\p{L}]+)+(?![\p{L}\d\/])/gu, m => {
+      const alts = m.split('/').map(x => x.trim());
+      const inGroup = groups.some(g => alts.every(a => g.some(o => o.toLowerCase() === a.toLowerCase())));
+      if (alts.every(a => VOCAB.test(a)) || alts.length >= 3 || inGroup) return CH + '{' + alts.join('|') + '}';
+      return m;
+    });
+    // 2) parole che compaiono nelle tendine dei tuoi modelli
+    const opts = [];
+    groups.forEach((g, gi) => g.forEach(o => opts.push({ o, gi })));
+    opts.sort((a, b) => b.o.length - a.o.length);
+    const found = [];
+    part = part.split(/(\u0002\{[^}]*\})/).map((seg, k) => {
+      if (k % 2) return seg;
+      opts.forEach(({ o, gi }) => {
+        seg = seg.replace(new RegExp(`(?<![\\p{L}\\d])${reEsc(o)}(?![\\p{L}\\d])`, 'giu'), m => {
+          const g = groups[gi], rest = g.filter(x => x.toLowerCase() !== m.toLowerCase());
+          let list = [m, ...rest];
+          if (/^\p{Lu}/u.test(m)) list = list.map(capFirst);
+          found.push(CH + '{' + list.join('|') + '}');
+          return '\u0003' + (found.length - 1) + '\u0003';
+        });
+      });
+      return seg.replace(/\u0003(\d+)\u0003/g, (_, x) => found[x]);
+    }).join('');
+    return part;
+  }).join('');
+}
+
+/* testo incollato "grezzo" (come da Word) -> modello + frasi da controllare */
+function convertRawEx(raw) {
   const isSep = l => /^\s*[-—–_=·.]{5,}\s*$/.test(l);
-  const groups = [[]];
+  const groups = [[]], learned = learnedGroups();
   for (let l of raw.replace(/\r/g, '').split('\n')) {
     if (isSep(l)) { groups.push([]); continue; }
     l = l.replace(/^(\s*quesito diagnostico\s*:?)\s*$/i, 'Quesito diagnostico: [testo]')
-      .replace(/_+\s*\/\s*_+\s*\/\s*_+|\.{2,}\s*\/\s*\.{2,}\s*\/\s*\.{2,}/g, '[data]')
-      .replace(/\b(destr[oaie]|sinistr[oaie]|dx|sx)\s*\/\s*(destr[oaie]|sinistr[oaie]|dx|sx)\b/gi, '{$1|$2}');
+      // date: __/__/____  ../../....  gg/mm/aaaa
+      .replace(/_+\s*\/\s*_+\s*\/\s*_+|\.{2,}\s*\/\s*\.{2,}\s*\/\s*\.{2,4}|\bgg\s*\/\s*mm\s*\/\s*(?:aaaa|aa)\b/gi, '[data]');
     if (/precedent|indagin|esame|visione/i.test(l)) {
       l = l.replace(/\b(del|in data|il)\s*\/{2,}/gi, '$1 [data]');
       while (/\[data\](\s*(,|e)\s*)\/{2,}/.test(l)) l = l.replace(/\[data\](\s*(?:,|e)\s*)\/{2,}/, '[data]$1[data]');
     }
-    groups[groups.length - 1].push(
-      l.replace(/\/{2,}/g, '[__]')
-       .replace(/(\s)\/(\s*)(mm|cc|cm)\b/g, '$1[__] $3')
-       .replace(/\s+$/, '')
-    );
+    // misure: //  / mm  ___  ... mm  xx mm  X cm
+    l = l.replace(/\/{2,}/g, '[__]')
+      .replace(/(\s)\/(\s*)(mm|cc|cm)\b/g, '$1[__] $3')
+      .replace(/_{3,}/g, '[__]')
+      .replace(/\.{3,}(?=\s*(?:mm|cm|cc|ml|°)(?![\p{L}]))/gu, '[__]')
+      .replace(/(\b(?:di|circa|fino a|a)\s+)\.{3,}/gi, '$1[__]')
+      .replace(/(?<![\p{L}\d])[xX]{1,3}(?:[.,][xX]{1,2})?(?=\s*(?:mm|cm|cc|ml)(?![\p{L}]))/gu, '[__]');
+    l = proposeChoices(l, learned);
+    groups[groups.length - 1].push(l.replace(/\s+$/, ''));
   }
   // ogni gruppo -> elenco di frasi (separate da righe vuote)
   let blocks = groups.map(g => g.join('\n').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)).filter(b => b.length);
@@ -843,8 +907,10 @@ function convertRaw(raw) {
     });
     blocks = out.map(x => x.f);
   }
+  const flags = new Map();
+  const flag = (txt, why) => { const a = flags.get(txt) || []; if (!a.includes(why)) a.push(why); flags.set(txt, a); };
   const used = {}; let introSeen = false, brkDone = false;
-  return blocks.map(b => {
+  const body = blocks.map(b => {
     const org = b.map(organOf).find(Boolean) || null;
     let title = org || b[0].replace(/[^\p{L}\s']/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 3).join(' ') || 'Sezione';
     used[title] = (used[title] || 0) + 1;
@@ -854,8 +920,28 @@ function convertRaw(raw) {
     if (intro) introSeen = true; else if (introSeen && !brkDone) { brk = '---\n'; brkDone = true; }
     const star = intro || !org ? -1 : b.findIndex(isNormal);
     const multi = org === 'Confronto con precedenti' ? '+' : '';
-    return `${brk}##${multi} ${title}\n` + b.map((f, k) => (k === star ? '*' : '') + f).join('\n\n');
+    const lines = b.map((f, k) => {
+      const clean = f.split(CH).join('');
+      if (f.includes(CH)) flag(clean, 'tendina proposta');
+      if (k === star) flag(clean, 'segnata “norma” in automatico');
+      if (!org) flag(clean, 'organo non riconosciuto: rinomina la sezione');
+      else if (!intro && !organOf(f)) flag(clean, `nessun organo nella frase: messa in “${title}”`);
+      return (k === star ? '*' : '') + clean;
+    });
+    return `${brk}##${multi} ${title}\n` + lines.join('\n\n');
   }).join('\n\n');
+  return { body, flags };
+}
+const convertRaw = raw => convertRawEx(raw).body;
+
+/* riepilogo di un modello: sezioni, frasi, campi */
+function bodyStats(body) {
+  const secs = parse(body); let ph = 0, mis = 0, dat = 0, txt = 0, ch = 0, nor = 0;
+  secs.forEach(s => s.options.forEach(o => {
+    ph++; if (o.star) nor++;
+    o.text.replace(TOK, (m, inp, c) => { if (c !== undefined) ch++; else if (/^data$/i.test(inp.trim())) dat++; else if (/^_*$/.test(inp.trim())) mis++; else txt++; return m; });
+  }));
+  return { secs: secs.length, ph, mis, dat, txt, ch, nor };
 }
 
 /* ---------- rendering ---------- */
@@ -891,16 +977,33 @@ function renderList() {
   document.title = cur().name + ' · Referti Rapidi';
 }
 
+/* quante volte ogni frase è finita in un referto copiato/condiviso/scaricato (solo su questo dispositivo) */
+const LSU = 'rr_use_v1';
+let use = ls.get(LSU, {}); if (!use || typeof use !== 'object') use = {};
+function countUse() {
+  const d = D(); d.cnt = d.cnt || {};
+  const u = use[curId] || (use[curId] = {}); let ch = false;
+  P.forEach((s, si) => s.options.forEach((o, oi) => {
+    const k = si + '.' + oi;
+    if (d.sel[k] && !d.cnt[k]) { d.cnt[k] = 1; u[o.text] = (u[o.text] || 0) + 1; ch = true; }
+  }));
+  if (ch) { ls.set(LSU, use); persistDraft(); }
+}
 function renderSections() {
   P = parse(cur().body);
   const d = D();
+  const topOn = $('#topUse').checked, u = use[curId] || {};
   let h = '';
   P.forEach((s, si) => {
+    // ordine di visualizzazione: più usate prima (le posizioni nel modello non cambiano)
+    const rank = {};
+    if (topOn) s.options.map((o, oi) => ({ oi, c: u[o.text] || 0 })).sort((a, b) => b.c - a.c || a.oi - b.oi).forEach((x, r) => { rank[x.oi] = r; });
     h += `<section class="sec" id="sec${si}"><header><h3>${esc(s.title)}</h3><span class="cnt"></span><button class="mode${s.multi ? ' multi' : ''}" data-si="${si}" title="Tocca per cambiare: una sola frase oppure più frasi insieme">${s.multi ? '+ più frasi' : '1 frase'}</button><button class="clr" data-si="${si}">Azzera</button></header><div class="opts">`;
     s.options.forEach((o, oi) => {
       const k = si + '.' + oi;
       const sxTag = o.sex ? `<span class="tag sx">${o.sex === 'M' ? '♂ maschio' : '♀ femmina'}</span>` : '';
-      h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}"${o.sex ? ` data-sx="${o.sex}"` : ''} tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}${sxTag}</div></div>`;
+      const n = u[o.text] || 0, fq = topOn && n >= 2 ? `<span class="tag fq">usata ${n}×</span>` : '';
+      h += `<div class="opt${d.sel[k] ? ' on' : ''}" data-k="${k}"${o.sex ? ` data-sx="${o.sex}"` : ''}${topOn ? ` style="order:${rank[oi]}"` : ''} tabindex="0" role="checkbox" aria-checked="${!!d.sel[k]}"><span class="chk"></span><div class="txt">${optHTML(o.text, k)}${o.star ? '<span class="tag">norma</span>' : ''}${sxTag}${fq}</div></div>`;
     });
     h += '</div></section>';
   });
@@ -1052,6 +1155,12 @@ function applySearch() {
 }
 $('#q').addEventListener('input', applySearch);
 
+$('#topUse').checked = ls.get('rr_top_v1', false);
+$('#topUse').addEventListener('change', () => {
+  ls.set('rr_top_v1', $('#topUse').checked);
+  const sc = $('#main').scrollTop; renderSections(); $('#main').scrollTop = sc;
+  toast($('#topUse').checked ? 'Le frasi che usi di più salgono in cima' : 'Ordine originale delle frasi');
+});
 $('#gap').checked = ls.get('rr_gap_v1', false);
 $('#gap').addEventListener('change', () => { ls.set('rr_gap_v1', $('#gap').checked); update(); });
 
@@ -1121,6 +1230,7 @@ function exportData() {
   const lines = txt.split('\n');
   const html = `<div style="${FONT}">` + lines.map(l =>
     `<p style="margin:0;${FONT}"><span style="${FONT}">${l.trim() ? esc(l) : '&nbsp;'}</span></p>`).join('') + '</div>';
+  countUse();
   return { plain: txt, html, empties: (txt.match(/___/g) || []).length };
 }
 function warnEmpty(x, msg) {
@@ -1209,57 +1319,66 @@ $('#addTpl').onclick = () => {
   closeSide();
   openDlg(`<form method="dialog" class="dlgf">
     <h2>Nuovo referto</h2>
-    <p class="muted">Incolla il testo del modello così come lo hai su Word. Le righe vuote separano le frasi, le righe di trattini o underscore separano le sezioni (se non ci sono, le frasi vengono raggruppate per organo). Le sezioni prendono il nome dell'organo, i “//” diventano campi da compilare, le date dei precedenti diventano calendari, “destro/sinistro” diventa una rotella e la prima frase normale di ogni organo viene segnata come “norma”. Dopo controlla tutto da “Modifica”.</p>
+    <p class="muted">Incolla il testo del modello così come lo hai su Word. Le righe vuote separano le frasi, le righe di trattini o underscore separano le sezioni (se non ci sono, le frasi vengono raggruppate per organo). Le sezioni prendono il nome dell'organo; “//”, “___”, “… mm”, “xx mm” diventano misure; “../../....” o “gg/mm/aaaa” e le date dei precedenti diventano calendari; “destro/sinistro”, “RM/TC” e le parole che usi già nelle tendine dei tuoi modelli diventano tendine; la prima frase normale di ogni organo viene segnata “norma”. Prima di creare il referto vedrai un'anteprima da controllare.</p>
     <label>Nome<input id="nName" required placeholder="es. Eco tiroide"></label>
     <label>Testo del referto<textarea id="nBody" required placeholder="Incolla qui…"></textarea></label>
-    <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="ok" class="btn primary">Crea referto</button></div>
+    <div class="row"><button value="cancel" formnovalidate class="btn ghost">Annulla</button><button value="ok" class="btn primary">Avanti: anteprima ›</button></div>
   </form>`, (rv, d) => {
     if (rv !== 'ok') return;
     const name = d.querySelector('#nName').value.trim(), raw = d.querySelector('#nBody').value;
-    const body = /^\s*##/m.test(raw) ? raw : convertRaw(raw);
-    const t = { id: slugId(name), name, body };
-    T.push(t); save(); curId = t.id; ls.set(LSC, curId);
-    renderAll();
-    toast(`“${name}” creato con ${parse(body).length} sezioni: controllalo da Modifica`, 'Modifica', openEdit);
+    const cv = /^\s*##/m.test(raw) ? { body: raw, flags: new Map() } : convertRawEx(raw);
+    openEdit({ tpl: { id: slugId(name), name, body: cv.body }, flags: cv.flags });
   });
 };
 
-function openEdit() {
+function openEdit(opts = {}) {
   closeSide();
-  const t = cur(); const isDef = DEFAULTS.find(x => x.id === t.id);
+  const isNew = !!opts.tpl, flags = opts.flags || new Map();
+  const t = opts.tpl || cur(); const isDef = !isNew && DEFAULTS.find(x => x.id === t.id);
+  const st = isNew ? bodyStats(t.body) : null;
+  const nDoubt = isNew ? parse(t.body).reduce((n, s) => n + s.options.filter(o => flags.has(o.text)).length, 0) : 0;
   let mode = 'vis', lastTa = null, drag = null, raf = 0, px = 0, py = 0;
   const d = openDlg(`<form method="dialog" class="dlgf">
-    <div class="ed-top"><h2>Modifica modello</h2>
+    <div class="ed-top"><h2>${isNew ? 'Anteprima nuovo referto' : 'Modifica modello'}</h2>
       <button type="button" id="eUndo" class="btn ghost" disabled title="Annulla l'ultima modifica">↶ Indietro</button>
       <div class="seg"><button type="button" data-mode="vis" class="on">Visuale</button><button type="button" data-mode="txt">Testo</button></div>
     </div>
     <label>Nome<input id="eName" required value="${esc(t.name)}"></label>
+    ${isNew ? `<p class="muted ed-sum">Ho trovato <b>${st.secs}</b> sezioni e <b>${st.ph}</b> frasi: <b>${st.mis}</b> misure, <b>${st.dat}</b> date, <b>${st.ch}</b> tendine, <b>${st.txt}</b> campi di testo, <b>${st.nor}</b> frasi “norma”.${nDoubt ? ` Le <b>${nDoubt}</b> frasi in <span class="ed-hl">giallo</span> sono da controllare (il motivo è scritto sotto ciascuna).` : ''} Il referto viene creato solo quando premi <b>Salva</b>.</p>` : ''}
     <div class="ed-tools"><span>Trascina il pallino per spostare una frase · tocca il testo per modificarlo · inserisci nel punto del cursore:</span>
       <button type="button" data-ins="[__]">misura [__]</button><button type="button" data-ins="[data]">data</button><button type="button" data-ins="[testo]">testo</button><button type="button" data-ins="{destro|sinistro}">scelta {a|b}</button>
     </div>
     <div id="edVis"></div>
     <div id="edTxt" hidden>${HELP}<textarea id="eBody" spellcheck="false"></textarea></div>
     <div class="row">
-      <button value="del" formnovalidate class="btn danger left">Elimina</button>
+      ${isNew ? '' : '<button value="del" formnovalidate class="btn danger left">Elimina</button>'}
       ${isDef ? '<button value="restore" formnovalidate class="btn ghost">Ripristina originale</button>' : ''}
       <button value="cancel" formnovalidate class="btn ghost">Annulla</button>
-      <button value="ok" class="btn primary">Salva</button>
+      <button value="ok" class="btn primary">${isNew ? 'Salva e crea referto' : 'Salva'}</button>
     </div>
   </form>`, (rv, d) => {
     cancelAnimationFrame(raf);
     if (rv === 'ok') {
       const body = mode === 'txt' ? eBody.value : serialize(collect());
       if (!parse(body).length) { toast('Modello vuoto: modifiche non salvate'); return; }
+      if (isNew) {
+        t.name = d.querySelector('#eName').value.trim() || t.name; t.body = body;
+        T.push(t); curId = t.id; ls.set(LSC, curId);
+        save(); renderAll(); toast(`“${t.name}” creato con ${parse(body).length} sezioni`);
+        return;
+      }
       remapDraft(t.id, t.body, body);
       t.name = d.querySelector('#eName').value.trim() || t.name;
       t.body = body;
       save(); renderAll(); toast('Modello salvato');
     } else if (rv === 'restore') {
       if (!confirm('Ripristinare il modello originale? Le tue modifiche a questo modello andranno perse.')) return;
+      autoVersion(`Automatica: prima di ripristinare l'originale di “${t.name}”`);
       remapDraft(t.id, t.body, isDef.body);
       t.name = isDef.name; t.body = isDef.body; save(); renderAll(); toast('Modello ripristinato');
     } else if (rv === 'del') {
       if (!confirm(`Eliminare “${t.name}”?`)) return;
+      autoVersion(`Automatica: prima di eliminare “${t.name}”`);
       T = T.filter(x => x !== t);
       if (!T.length) T = DEFAULTS.map(x => ({...x}));
       curId = T[0].id; ls.set(LSC, curId); save(); renderAll(); toast('Modello eliminato');
@@ -1270,7 +1389,7 @@ function openEdit() {
   eBody.value = t.body;
   const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
   const SXL = { '': '♂♀', M: '♂ M', F: '♀ F' };
-  const optH = o => `<div class="eopt${o.star ? ' star' : ''}"><span class="grip" title="Trascina per spostare">⠿</span><textarea rows="1" spellcheck="false">${esc(o.text)}</textarea><button type="button" class="estar" title="Frase di normalità (usata da “Tutto nella norma”)">norma</button><button type="button" class="esex${o.sex ? ' on' : ''}" data-sex="${o.sex || ''}" title="Solo per maschio / femmina (tocca per cambiare)">${SXL[o.sex || '']}</button><button type="button" class="ex" title="Elimina frase">✕</button></div>`;
+  const optH = o => { const why = flags.get(o.text); return `<div class="eopt${o.star ? ' star' : ''}${why ? ' doubt' : ''}"><span class="grip" title="Trascina per spostare">⠿</span>${why ? '<div class="etxt">' : ''}<textarea rows="1" spellcheck="false">${esc(o.text)}</textarea>${why ? `<small class="ewhy">⚠ ${esc(why.join(' · '))}</small></div>` : ''}<button type="button" class="estar" title="Frase di normalità (usata da “Tutto nella norma”)">norma</button><button type="button" class="esex${o.sex ? ' on' : ''}" data-sex="${o.sex || ''}" title="Solo per maschio / femmina (tocca per cambiare)">${SXL[o.sex || '']}</button><button type="button" class="ex" title="Elimina frase">✕</button></div>`; };
   const secH = s => `<div class="esec"><div class="esec-h"><input class="etitle" value="${esc(s.title)}" placeholder="Nome sezione"><button type="button" class="ebtn eup" title="Sposta sezione su">↑</button><button type="button" class="ebtn edn" title="Sposta sezione giù">↓</button><button type="button" class="ebtn edel" title="Elimina sezione">🗑</button></div><div class="esec-o"><label><input type="checkbox" class="emulti"${s.multi ? ' checked' : ''}> più frasi insieme</label><label><input type="checkbox" class="ebrk"${s.brk ? ' checked' : ''}> riga vuota prima, nel referto</label></div><div class="elist">${s.options.map(optH).join('')}</div><button type="button" class="eadd">+ Aggiungi frase</button></div>`;
   const renderVis = secs => {
     vis.innerHTML = secs.map(secH).join('') + '<button type="button" class="eadd eaddsec">+ Aggiungi sezione</button>';
@@ -1308,7 +1427,7 @@ function openEdit() {
 
   // Invio nei campi a riga singola non deve chiudere il riquadro
   d.querySelector('form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
-  d.oncancel = e => { if (!confirm('Chiudere senza salvare le modifiche?')) e.preventDefault(); };
+  d.oncancel = e => { if (!confirm(isNew ? 'Annullare la creazione del referto?' : 'Chiudere senza salvare le modifiche?')) e.preventDefault(); };
 
   d.querySelector('.seg').onclick = e => {
     const b = e.target.closest('button'); if (!b || b.dataset.mode === mode) return;
@@ -1333,7 +1452,12 @@ function openEdit() {
     commit();
   });
 
-  vis.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') grow(e.target); });
+  vis.addEventListener('input', e => {
+    if (e.target.tagName !== 'TEXTAREA') return;
+    grow(e.target);
+    const op = e.target.closest('.eopt.doubt');   // modificata: non è più da controllare
+    if (op) { op.classList.remove('doubt'); const w = op.querySelector('.ewhy'); if (w) w.remove(); }
+  });
   vis.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const sec = b.closest('.esec'), op = b.closest('.eopt');
@@ -1394,7 +1518,7 @@ function openEdit() {
   vis.addEventListener('pointerup', endDrag);
   vis.addEventListener('pointercancel', endDrag);
 }
-$('#editTpl').onclick = openEdit;
+$('#editTpl').onclick = () => openEdit();
 
 /* ---------- mobile drawer ---------- */
 const closeSide = () => { $('#side').classList.remove('open'); $('#overlay').classList.remove('show'); };
@@ -1606,6 +1730,20 @@ async function syncOnce() {
   if (!c || differs(mirror, c.list)) await cloudPush(mirror);
   return true;
 }
+/* copia completa automatica: al massimo una a settimana (controllo una volta al giorno) */
+async function weeklyVersion() {
+  if (!isAdmin() || Date.now() - ls.get('rr_autover_v1', 0) < 864e5) return;
+  ls.set('rr_autover_v1', Date.now());
+  try {
+    const r = await fsReq('versioni', {}, '&pageSize=1&orderBy=ts%20desc');
+    if (!r.ok) return;
+    const docs = (await r.json()).documents || [];
+    const last = docs.length ? Number(docs[0].fields.ts.integerValue) : 0;
+    if (Date.now() - last > 7 * 864e5) await saveVersion('Automatica settimanale');
+  } catch (_) {}
+}
+/* copia completa prima di una modifica importante (solo admin, non blocca) */
+const autoVersion = note => { if (isAdmin()) saveVersion(note).catch(() => {}); };
 async function syncNow() {
   clearTimeout(syncT); syncT = 0;
   if (!syncOn()) return setSync('off');
@@ -1618,6 +1756,7 @@ async function syncNow() {
     if (syncOn()) setSync('ok');
   } catch (e) { setSync('err', e); }
   syncBusy = false;
+  if (syncState === 'ok') weeklyVersion();
 }
 
 /* dopo l'accesso Google: verifica che sia admin, poi ritrova o crea il codice condiviso */
@@ -1866,6 +2005,8 @@ $('#verBtn').onclick = () => {
 function renderAll() { renderList(); renderSections(); }
 renderAll();
 syncNow();
+/* app installabile e utilizzabile anche senza rete (serve il file sw.js accanto a index.html) */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (Object.keys(D().sel).length) toast('Ho ripreso l’ultimo referto compilato', 'Nuovo vuoto', () => $('#resetBtn').click());
 </script>
 </body>
